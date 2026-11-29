@@ -452,7 +452,7 @@ function MealCard({
         </span>
         {canLog && (
           <button className={`plus-btn ${log ? `done ${log.status}` : ''}`} onClick={onPlus} aria-label={log ? `Mudar registro: ${me.meal.name}` : `Registrar ${me.meal.name}`}>
-            {log ? STATUS_ICON[log.status] : <Plus size={20} strokeWidth={2.6} />}
+            {log ? STATUS_ICON[log.status] : <Plus size={28} strokeWidth={3} />}
           </button>
         )}
       </div>
@@ -531,7 +531,7 @@ function ExtrasCard({ ev, canLog, onAdd }: { ev: DayEval; canLog: boolean; onAdd
         </span>
         {canLog && (
           <button className="plus-btn" onClick={onAdd} aria-label="Adicionar lanche ou outro">
-            <Plus size={20} strokeWidth={2.6} />
+            <Plus size={28} strokeWidth={3} />
           </button>
         )}
       </div>

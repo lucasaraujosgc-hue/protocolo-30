@@ -20,7 +20,7 @@
   --green: #1fae62;
   --red: #e5484d;
   --amber: #e08a00;
-  --orange: #ff8a3d;
+  --orange: #e2561f;
   --p: #ef6f8e;
   --c: #f5a524;
   --f: #3aa8db;
@@ -830,8 +830,8 @@ input[type='range'] {
 }
 
 .tab.on {
-  color: #fff;
-  background: var(--accent);
+  color: var(--accent-ink);
+  background: #eceef2;
 }
 
 /* ------------------------------------------------------------ sheet */
@@ -1443,7 +1443,7 @@ details.card > summary::-webkit-details-marker {
 .bell-pill.on {
   background: var(--orange);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(255, 138, 61, 0.35);
+  box-shadow: 0 6px 16px rgba(226, 86, 31, 0.3);
 }
 
 .tool-pill {
@@ -1868,16 +1868,19 @@ details.card > summary::-webkit-details-marker {
 }
 
 .plus-btn {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   flex: none;
-  color: #fff;
-  background: var(--accent);
-  box-shadow: 0 4px 12px rgba(31, 174, 98, 0.35);
-  transition: transform 0.1s;
+  color: var(--accent);
+  background: transparent;
+  transition: transform 0.1s, background 0.15s;
+}
+
+.plus-btn:not(.done):active {
+  background: var(--accent-soft);
 }
 
 .plus-btn:active {
