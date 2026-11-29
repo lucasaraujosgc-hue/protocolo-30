@@ -1,15 +1,37 @@
-import { Minus, Plus, Search } from 'lucide-react';
+import { History, Minus, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PRESETS, foodItem, normalizeText, presetItem, type Food, type Preset } from '../lib/foods';
 import { fmt1, fmtInt } from '../lib/format';
 import { useStore } from '../lib/store';
-import type { LogItem } from '../lib/types';
+import type { AppState, LogItem } from '../lib/types';
 import { MacroChips, NumberField, Segmented } from './ui';
 
-type Tab = 'foods' | 'presets' | 'manual';
+type Tab = 'recent' | 'foods' | 'presets' | 'manual';
+
+/** O que você já registrou fora do cardápio (extras, trocas e acréscimos), do mais recente para o mais antigo. */
+export function recentItems(state: AppState, max = 20): LogItem[] {
+  const seen = new Set<string>();
+  const out: LogItem[] = [];
+  for (const date of Object.keys(state.days).sort().reverse()) {
+    const d = state.days[date];
+    const items: LogItem[] = [...[...d.extras].reverse(), ...Object.values(d.meals).flatMap((m) => (m.status === 'skipped' ? [] : (m.items ?? [])))];
+    for (const it of items) {
+      if (!it.name || it.name.startsWith('Extra (+') || it.kcal <= 0) continue;
+      const key = `${normalizeText(it.name)}|${Math.round(it.kcal)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ name: it.name, qty: it.qty, grams: it.grams, kcal: it.kcal, p: it.p, c: it.c, f: it.f });
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
 
 export function FoodPicker({ onAdd, initialTab = 'foods' }: { onAdd: (item: LogItem) => void; initialTab?: Tab }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const { plan, state } = useStore();
+  const recent = useMemo(() => recentItems(state), [state]);
+  // Com histórico, abre nos recentes: repetir a marmita de sempre vira um toque.
+  const [tab, setTab] = useState<Tab>(initialTab === 'presets' && recent.length ? 'recent' : initialTab);
   const [q, setQ] = useState('');
   const [food, setFood] = useState<Food | null>(null);
   const [grams, setGrams] = useState<number | undefined>(100);
@@ -19,8 +41,8 @@ export function FoodPicker({ onAdd, initialTab = 'foods' }: { onAdd: (item: LogI
   const [manual, setManual] = useState<{ name: string; kcal?: number; p?: number; c?: number; f?: number }>({ name: '' });
 
   // Tabela embutida + alimentos que o protocolo em vigor acrescentou.
-  const { plan } = useStore();
   const nq = normalizeText(q);
+  const recentShown = useMemo(() => recent.filter((r) => !nq || normalizeText(r.name).includes(nq)), [recent, nq]);
   const foods = useMemo(() => Object.values(plan.foods).filter((f) => !nq || normalizeText(f.name).includes(nq)), [nq, plan]);
   // Busca também na porção e na categoria ("copo", "lata", "bebidas").
   const presets = useMemo(() => PRESETS.filter((p) => !nq || normalizeText(`${p.name} ${p.portion} ${p.category}`).includes(nq)), [nq]);
@@ -39,8 +61,9 @@ export function FoodPicker({ onAdd, initialTab = 'foods' }: { onAdd: (item: LogI
     <div className="stack">
       <Segmented
         options={[
+          ...(recent.length ? [{ value: 'recent' as Tab, label: 'Recentes' }] : []),
+          { value: 'presets', label: 'Prontos' },
           { value: 'foods', label: 'Alimentos' },
-          { value: 'presets', label: 'Prontos e besteiras' },
           { value: 'manual', label: 'Manual' },
         ]}
         value={tab}
@@ -52,6 +75,25 @@ export function FoodPicker({ onAdd, initialTab = 'foods' }: { onAdd: (item: LogI
           <em>
             <Search size={15} />
           </em>
+        </div>
+      )}
+
+      {tab === 'recent' && (
+        <div className="picker-list">
+          {recentShown.map((r, i) => (
+            <button key={`${r.name}${i}`} type="button" className="picker-item" onClick={() => onAdd({ ...r })}>
+              <History size={15} className="dim" />
+              <span style={{ flex: 1 }}>
+                {r.name}
+                <div className="tiny dim">
+                  {r.grams ? `${fmtInt(r.grams)} g · ` : r.qty && r.qty !== 1 ? `${fmt1(r.qty)}× · ` : ''}P {fmt1(r.p)} · C {fmt1(r.c)} · G {fmt1(r.f)}
+                </div>
+              </span>
+              <span className="num small">{fmtInt(r.kcal)}</span>
+              <Plus size={16} className="cyan" />
+            </button>
+          ))}
+          {!recentShown.length && <div className="muted small">Nada com esse nome nos seus registros.</div>}
         </div>
       )}
 

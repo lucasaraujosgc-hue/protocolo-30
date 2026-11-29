@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProtocol, mergeProtocol, parseProtocolInput } from '../web/src/lib/protocol';
-import { sanitizeDay, sanitizeProtocols, sanitizeSettings, sanitizeState } from './sanitize.js';
+import { sanitizeDay, sanitizeProtocol, sanitizeProtocols, sanitizeSettings, sanitizeState } from './sanitize.js';
 
 const START = '2026-11-23';
 const plain = (o) => JSON.parse(JSON.stringify(o));
@@ -91,5 +91,26 @@ describe('servidor · dia e configurações', () => {
     expect(out.protocols).toEqual(state.protocols);
     expect(out.days[START].meals.cafe.kcal).toBe(500);
     expect(() => sanitizeState({ tipo: 'protocolo-30/exportacao' })).toThrow(/backup/);
+  });
+});
+
+describe('servidor · hábitos', () => {
+  it('guarda hábitos do protocolo e a contagem do dia, descartando o que não serve', () => {
+    const p = sanitizeProtocol({
+      ...defaultProtocol('2026-11-23'),
+      habits: [
+        { id: 'agua', name: 'Água', target: 12, when: 'todos', icon: 'agua' },
+        { id: 'agua', name: 'Repetido', target: 1 },
+        { id: 'X Y', name: 'Id ruim', target: 1 },
+        { id: 'sono', name: 'Sono', target: 99 },
+        { id: 'cha', name: 'Chá', target: 1, when: 'qualquer' },
+      ],
+    });
+    expect(p.habits).toEqual([
+      { id: 'agua', name: 'Água', target: 12, when: 'todos', icon: 'agua' },
+      { id: 'cha', name: 'Chá', target: 1, when: 'todos' },
+    ]);
+    const d = sanitizeDay({ meals: {}, extras: [], exercises: [], habits: { agua: 8, fibra: 0, 'NÃO': 3, cha: 1.4 } });
+    expect(d.habits).toEqual({ agua: 8, cha: 1 });
   });
 });

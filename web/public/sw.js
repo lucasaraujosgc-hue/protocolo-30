@@ -1,6 +1,6 @@
 /* Service worker mínimo: guarda a "casca" do app para abrir rápido.
    Dados (/api) nunca são guardados em cache. */
-const CACHE = 'p30-v1';
+const CACHE = 'p30-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 

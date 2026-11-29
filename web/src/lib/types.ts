@@ -80,6 +80,8 @@ export interface DayLog {
   extras: ExtraLog[];
   exercises: ExerciseLog[];
   steps?: number;
+  /** Vezes que cada hábito do protocolo foi feito no dia (água em copos, fibra, chá…). */
+  habits?: Record<string, number>;
   /** Débito que você decidiu absorver (aceitar o atraso) em vez de compensar. */
   absorbed?: number;
 }
@@ -212,6 +214,26 @@ export interface SubstitutionRow {
   kcal: number;
 }
 
+/** Quando o hábito vale: todo dia ou só em dias com spinning, musculação ou sem treino. */
+export type HabitWhen = 'todos' | 'spinning' | 'musculacao' | 'descanso';
+export type HabitIcon = 'agua' | 'fibra' | 'cha' | 'cafe' | 'suplemento' | 'sono' | 'outro';
+export const HABIT_WHEN: HabitWhen[] = ['todos', 'spinning', 'musculacao', 'descanso'];
+export const HABIT_ICONS: HabitIcon[] = ['agua', 'fibra', 'cha', 'cafe', 'suplemento', 'sono', 'outro'];
+
+/** Hábito diário do protocolo. Conta vezes no dia e não entra nas calorias. */
+export interface Habit {
+  id: string;
+  name: string;
+  /** Como e quando fazer (aparece embaixo do nome). */
+  detail?: string;
+  /** Vezes por dia (1 = só marcar feito). */
+  target: number;
+  /** Unidade de cada toque, ex.: "copo de 250 ml". */
+  unit?: string;
+  when?: HabitWhen;
+  icon?: HabitIcon;
+}
+
 export interface Protocol {
   id: string;
   name: string;
@@ -227,6 +249,7 @@ export interface Protocol {
   bank: BankParams;
   reductionLadder: LadderStep[];
   substitutions: { carbs: SubstitutionRow[]; proteins: SubstitutionRow[] };
+  habits: Habit[];
 }
 
 /* ----------------------------------------------------------------- estado */

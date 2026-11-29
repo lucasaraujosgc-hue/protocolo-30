@@ -8,9 +8,9 @@ import type { Totals } from '../lib/types';
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 40 40" aria-hidden>
-      <circle cx="20" cy="20" r="16" fill="none" stroke="#ededee" strokeOpacity="0.35" strokeWidth="2.5" />
-      <path d="M20 4a16 16 0 0 1 16 16" fill="none" stroke="#ededee" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M9 21h6l3-7 4 13 3-8h6" fill="none" stroke="#ededee" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="20" cy="20" r="16" fill="none" stroke="#1fae62" strokeOpacity="0.25" strokeWidth="2.5" />
+      <path d="M20 4a16 16 0 0 1 16 16" fill="none" stroke="#1fae62" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M9 21h6l3-7 4 13 3-8h6" fill="none" stroke="#16181d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -21,7 +21,8 @@ export function Ring({
   size = 170,
   stroke = 10,
   children,
-  color = '#7aa2f7',
+  color = '#1fae62',
+  track = '#eceef2',
 }: {
   value: number;
   max: number;
@@ -29,6 +30,7 @@ export function Ring({
   stroke?: number;
   children?: ReactNode;
   color?: string;
+  track?: string;
 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -42,13 +44,13 @@ export function Ring({
   return (
     <div className="ring-wrap" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={over ? '#e5655e' : color}
+          stroke={over ? '#e5484d' : color}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${c * shown} ${c}`}
@@ -248,6 +250,17 @@ export function Delta({ v, unit = 'kcal', invert = false, digits = 0 }: { v: num
       {r > 0 ? '+' : r < 0 ? '−' : ''}
       {abs}
       {unit ? ` ${unit}` : ''}
+    </span>
+  );
+}
+
+/** Iniciais do nome num círculo (ou um ícone neutro, sem nome). */
+export function Avatar({ name, size = 40 }: { name?: string; size?: number }) {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length ? (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() : '';
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden>
+      {initials || '•'}
     </span>
   );
 }

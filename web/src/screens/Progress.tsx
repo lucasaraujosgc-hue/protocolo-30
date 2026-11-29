@@ -26,7 +26,7 @@ import { useStore } from '../lib/store';
 import type { Measurement, MeasureKey } from '../lib/types';
 
 const Body3D = lazy(() => import('../components/Body3D'));
-const ACCENT = '#7aa2f7';
+const ACCENT = '#4f7cf5';
 
 export function Progress() {
   const { state, today, nowMin, samples, bank, protocol, saveProtocols } = useStore();
@@ -79,7 +79,7 @@ export function Progress() {
       : metric === 'weight'
         ? [
             { points: seriesOf(ms, 'weight'), color: ACCENT, area: true },
-            { points: trend, color: '#9a9ea6', dashed: true, dots: false },
+            { points: trend, color: '#9aa1ad', dashed: true, dots: false },
           ]
         : [{ points: seriesOf(ms, metric), color: ACCENT, area: true }];
 

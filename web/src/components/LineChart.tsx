@@ -133,17 +133,17 @@ export function LineChart({
           </linearGradient>
         </defs>
         {band && (
-          <rect x={L} width={w - L - R} y={y(band[1])} height={Math.max(0, y(band[0]) - y(band[1]))} fill="rgba(76,191,134,0.07)" />
+          <rect x={L} width={w - L - R} y={y(band[1])} height={Math.max(0, y(band[0]) - y(band[1]))} fill="rgba(31,174,98,0.08)" />
         )}
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.06)" />
-            <text x={L - 6} y={y(t) + 3.5} textAnchor="end" fontSize="10" fill="#666a72" fontFamily="Inter">
+            <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} stroke="rgba(16,24,40,0.07)" />
+            <text x={L - 6} y={y(t) + 3.5} textAnchor="end" fontSize="10" fill="#9aa1ad" fontFamily="Inter">
               {fmtV(t)}
             </text>
           </g>
         ))}
-        {zero && <line x1={L} x2={w - R} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.25)" />}
+        {zero && <line x1={L} x2={w - R} y1={y(0)} y2={y(0)} stroke="rgba(16,24,40,0.25)" />}
         {series.map((s, si) => (
           <g key={si}>
             {s.area && s.points.length > 1 && (
@@ -170,20 +170,20 @@ export function LineChart({
         ))}
         {hp && (
           <g>
-            <line x1={x(hp.date)} x2={x(hp.date)} y1={T} y2={height - B} stroke="rgba(255,255,255,0.18)" />
-            <circle cx={x(hp.date)} cy={y(hp.value)} r={4.5} fill="#17181b" stroke={series[0]?.color} strokeWidth={2} />
+            <line x1={x(hp.date)} x2={x(hp.date)} y1={T} y2={height - B} stroke="rgba(16,24,40,0.18)" />
+            <circle cx={x(hp.date)} cy={y(hp.value)} r={4.5} fill="#ffffff" stroke={series[0]?.color} strokeWidth={2} />
           </g>
         )}
-        <text x={L} y={height - 6} fontSize="10" fill="#666a72" fontFamily="Inter">
+        <text x={L} y={height - 6} fontSize="10" fill="#9aa1ad" fontFamily="Inter">
           {fmtShort(d0)}
         </text>
         {mid && mid !== d0 && mid !== d1 && (
-          <text x={x(mid)} y={height - 6} fontSize="10" fill="#666a72" textAnchor="middle" fontFamily="Inter">
+          <text x={x(mid)} y={height - 6} fontSize="10" fill="#9aa1ad" textAnchor="middle" fontFamily="Inter">
             {fmtShort(mid)}
           </text>
         )}
         {d1 !== d0 && (
-          <text x={w - R} y={height - 6} fontSize="10" fill="#666a72" textAnchor="end" fontFamily="Inter">
+          <text x={w - R} y={height - 6} fontSize="10" fill="#9aa1ad" textAnchor="end" fontFamily="Inter">
             {fmtShort(d1)}
           </text>
         )}

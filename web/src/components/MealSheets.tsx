@@ -149,12 +149,12 @@ export function MealLogSheet({
         <Segmented
           options={[
             { value: 'planned', label: 'Segui' },
-            { value: 'more', label: 'A mais' },
-            { value: 'less', label: 'A menos' },
-            { value: 'skipped', label: 'Pulei' },
+            { value: 'less', label: 'A mais / a menos' },
             { value: 'swapped', label: 'Troquei' },
+            { value: 'skipped', label: 'Pulei' },
           ]}
-          value={status}
+          // "A mais" e "a menos" são o mesmo editor: o resultado decide qual dos dois fica registrado.
+          value={status === 'more' ? 'less' : status}
           onChange={(s) => {
             setStatus(s);
             setPicker(s === 'swapped' && swaps.length === 0);
@@ -274,7 +274,7 @@ export function MealLogSheet({
         {(editing || status === 'swapped') && (
           <div className="stack">
             <div className="label">{status === 'swapped' ? 'O que você comeu no lugar' : 'Fora do prato (bebida, sobremesa, outro alimento)'}</div>
-            {status === 'more' && (
+            {editing && (
               <div className="chips wrap">
                 {[100, 200, 300, 500].map((k) => (
                   <button key={k} className="chip" onClick={() => addGeneric(k)}>
@@ -364,15 +364,25 @@ export function MealLogSheet({
   );
 }
 
-export function ExtraSheet({ date, onClose }: { date: string; onClose: () => void }) {
+export function ExtraSheet({
+  date,
+  onClose,
+  title = 'Lanches e outros',
+  initialTab = 'presets',
+}: {
+  date: string;
+  onClose: () => void;
+  title?: string;
+  initialTab?: 'foods' | 'presets' | 'manual';
+}) {
   const { saveDay, toast } = useStore();
   const [added, setAdded] = useState<LogItem[]>([]);
   return (
-    <Sheet title="Fora do plano" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div className="stack">
-        <div className="hint">Registre aqui o que comeu fora das refeições: pizza, doce, bebida. Tudo entra como débito no banco.</div>
+        <div className="hint">O que você comeu fora das refeições do plano: beliscos, bebida, doce. Tudo entra nas calorias do dia.</div>
         <FoodPicker
-          initialTab="presets"
+          initialTab={initialTab}
           onAdd={async (it) => {
             const ok = await saveDay(date, (d) => {
               d.extras.push({ id: uid(), name: it.name, qty: it.qty, grams: it.grams, kcal: it.kcal, p: it.p, c: it.c, f: it.f, at: new Date().toISOString() });

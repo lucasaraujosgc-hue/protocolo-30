@@ -1,5 +1,6 @@
 import { addDays, diffDays, hhmm, minutesOf, rangeDates } from './dates';
 import { sumItems } from './foods';
+import { habitDay, habitsFor, type HabitDay } from './habits';
 import { mealTotals, planOf, reductionPlan, type Meal, type Plan, type ReductionStep } from './plan';
 import { protocolFor, sortProtocols } from './protocol';
 import { blocksMinutes, LIFT_MINUTES, plannedSessions, type PlannedSession } from './schedule';
@@ -146,8 +147,10 @@ export interface MealTime {
 
 /** Diferenças menores que isso contam como "no horário". */
 export const SHIFT_MIN = 15;
-/** Intervalo mínimo desejado entre refeições ao empurrar horários. */
-export const MEAL_GAP = 90;
+/** Intervalo que se tenta manter depois de uma refeição registrada fora do horário (no máximo o do cardápio). */
+export const MEAL_GAP = 150;
+/** Menos que isso (ou menos que o intervalo do cardápio − 30 min) de distância da anterior: avisa que ficou perto. */
+export const TIGHT_GAP = 120;
 /** Nenhuma refeição ajustada passa disso (você dorme até 21:30), a não ser que o cardápio já preveja mais tarde. */
 export const LAST_MEAL = '20:30';
 
@@ -165,55 +168,60 @@ export function sessionSpans(protocol: Protocol, sessions: PlannedSession[]): Se
 }
 
 /**
- * Horários do dia: se você comeu uma refeição atrasado (ou adiantado), as próximas andam junto.
- * Regras: os treinos do dia seguram o horário (o pré-treino não passa do início do treino − 30 min e nada
- * cruza o treino); o atraso de antes do treino não empurra o pós-treino; nenhuma refeição passa das 20:30;
- * e, quando dá, fica pelo menos 1h30 depois da anterior.
+ * Horários do dia a partir do que você registrou. Cada refeição sem registro fica no horário do cardápio,
+ * a não ser que a anterior tenha saído do horário: aí ela anda só o necessário para ficar entre
+ * min(intervalo do cardápio, 2h30) e intervalo do cardápio + 30 min depois da anterior.
+ * Assim um café às 08:00 (era 06:15) leva o lanche para 10:30 sem empurrar o almoço das 13:00.
+ * Os treinos seguram o horário: o pré-treino não passa do início do treino − 30 min, nada é puxado para
+ * dentro do treino, e a refeição depois do treino fica presa ao treino (não anda com o pré-treino).
+ * Nenhuma refeição ajustada passa das 20:30.
  */
 export function daySchedule(meals: Meal[], logs: Record<MealId, MealLog | undefined>, sessions: SessionSpan[]): MealTime[] {
   const out: MealTime[] = [];
   const planned = meals.map((m) => minutesOf(m.time));
   const cap = Math.max(minutesOf(LAST_MEAL), ...planned);
-  let last: { planned: number; time: number; shift: number } | null = null;
   let prev: { planned: number; time: number } | null = null;
   meals.forEach((m, idx) => {
     const P = planned[idx];
     const log = logs[m.id];
-    if (log?.time) {
+    // Refeição pulada não segura horário: a próxima se guia pela anterior a ela.
+    if (log?.time && log.status !== 'skipped') {
       const T = minutesOf(log.time);
       out.push({ time: log.time, shift: T - P, tight: false });
-      last = { planned: P, time: T, shift: Math.abs(T - P) >= SHIFT_MIN ? T - P : 0 };
       prev = { planned: P, time: T };
       return;
     }
-    const L = last as { planned: number; time: number; shift: number } | null;
-    // Treinos que ainda não começaram quando a última refeição registrada foi comida seguram o horário.
-    const ahead = sessions.filter((sp) => !L || L.time < sp.start);
-    let d = L ? L.shift : 0;
-    if (L && d !== 0 && ahead.some((sp) => sp.start > L.planned && sp.start <= P)) d = 0;
+    const skipped = log?.status === 'skipped';
+    const pv = prev as { planned: number; time: number } | null;
+    // Só seguram o horário os treinos que ainda não tinham começado na refeição anterior.
+    const ahead = sessions.filter((sp) => !pv || pv.time < sp.start);
     let lo = -Infinity;
     let hi = cap;
+    let afterSession = false;
     for (const sp of ahead) {
       if (P <= sp.start) hi = Math.min(hi, Math.max(P, sp.start - 30));
-      else lo = Math.max(lo, Math.min(P, sp.end));
-    }
-    let t = Math.min(Math.max(P + d, lo), hi);
-    let tight = false;
-    const pv = prev as { planned: number; time: number } | null;
-    if (pv) {
-      const gap = Math.min(MEAL_GAP, Math.max(0, P - pv.planned));
-      if (t < pv.time + gap) {
-        const want = pv.time + gap;
-        if (want <= hi) t = want;
-        else {
-          t = Math.max(hi, pv.time);
-          tight = true;
-        }
+      else {
+        lo = Math.max(lo, Math.min(P, sp.end));
+        afterSession = true;
       }
     }
+    let t = P;
+    let gapWanted = 0;
+    if (pv && !afterSession) {
+      const G = Math.max(0, P - pv.planned);
+      gapWanted = Math.min(G, MEAL_GAP);
+      t = Math.min(Math.max(P, pv.time + gapWanted), pv.time + G + 30);
+    }
+    t = Math.min(Math.max(t, lo), hi);
+    let tight = false;
+    if (pv) {
+      if (t < pv.time) t = pv.time;
+      const gap = t - pv.time;
+      tight = !afterSession && gapWanted > 0 && gap < Math.min(TIGHT_GAP, gapWanted - 30);
+    }
     t = Math.round(t / 5) * 5;
-    out.push({ time: hhmm(t), shift: t - P, tight });
-    prev = { planned: P, time: t };
+    out.push({ time: hhmm(t), shift: t - P, tight: tight && !skipped });
+    if (!skipped) prev = { planned: P, time: t };
   });
   return out;
 }
@@ -368,6 +376,8 @@ export interface DayEval {
   balance: number;
   pendingMeals: MealId[];
   pendingSessions: number;
+  /** Hábitos do protocolo que valem neste dia, com quantas vezes foram feitos. */
+  habits: HabitDay[];
   flags: string[];
 }
 
@@ -424,7 +434,9 @@ export function evalDay(state: AppState, date: string, opts: EvalOpts): DayEval 
     const t = targets[p.targetKey].value;
     if (!log) return { planned: p, target: t, dev: 0, state: 'pending' as SessionState };
     if (log.status === 'missed') return { planned: p, log, target: t, dev: -t, state: 'missed' as SessionState };
-    const active = log.activeKcal ?? (log.status === 'partial' ? t * PARTIAL_SHARE : t);
+    // Sem as calorias do relógio, estima pelo treino que você fez (não pelo que estava na agenda).
+    const est = targets[targetKeyOf(log)]?.value ?? t;
+    const active = log.activeKcal ?? (log.status === 'partial' ? est * PARTIAL_SHARE : est);
     return { planned: p, log, target: t, dev: active - t, state: log.status as SessionState };
   });
   const extraSessions = day.exercises
@@ -486,6 +498,7 @@ export function evalDay(state: AppState, date: string, opts: EvalOpts): DayEval 
     balance,
     pendingMeals,
     pendingSessions,
+    habits: habitDay(habitsFor(protocol, plannedList), day),
     flags,
   };
 }
@@ -1014,3 +1027,44 @@ export function currentMealIndex(times: string[], nowMin: number): { index: numb
   for (let i = 0; i < starts.length; i++) if (nowMin >= starts[i]) idx = i;
   return { index: idx, phase: 'agora' };
 }
+
+/* ------------------------------------------------------------- pendências */
+
+export interface PendingDay {
+  date: string;
+  ev: DayEval;
+  /** Refeições cujo horário passou sem registro (no banco, contam como seguidas). */
+  meals: MealEval[];
+  /** Treinos agendados que já terminaram sem registro. */
+  sessions: SessionEval[];
+  /** Dia fechado sem os passos do relógio. */
+  steps: boolean;
+  count: number;
+}
+
+export const PENDING_DAYS = 7;
+
+/** O que falta registrar nos últimos dias do protocolo (hoje primeiro). */
+export function pendingDays(state: AppState, opts: EvalOpts, bank?: BankSummary): PendingDay[] {
+  const start = state.settings.startDate;
+  const rows = new Map((bank?.rows ?? []).map((r) => [r.date, r.ev]));
+  const out: PendingDay[] = [];
+  for (let i = 0; i < PENDING_DAYS; i++) {
+    const date = addDays(opts.today, -i);
+    if (date < start) break;
+    const ev = (i === 0 ? bank?.today : rows.get(date)) ?? evalDay(state, date, opts);
+    const meals = ev.meals.filter((m) => m.passed && !m.log);
+    const spans = sessionSpans(ev.protocol, ev.sessions.map((s) => s.planned));
+    const sessions = ev.sessions.filter((s, k) => s.state === 'pending' && (ev.isPast || (ev.isToday && spans[k].end <= opts.nowMin)));
+    const steps = ev.isPast && ev.steps === undefined;
+    const count = meals.length + sessions.length + (steps ? 1 : 0);
+    if (count) out.push({ date, ev, meals, sessions, steps, count });
+  }
+  return out;
+}
+
+/** Dia com todas as refeições do cardápio registradas (ou um registro de dia fora do plano). */
+export const dayComplete = (ev: Pick<DayEval, 'meals'>) => ev.meals.length > 0 && ev.meals.every((m) => !!m.log);
+/** Dia sem nenhum registro de comida. */
+export const dayBlank = (ev: Pick<DayEval, 'meals' | 'orphanMeals' | 'extras'>) =>
+  ev.meals.every((m) => !m.log) && !ev.orphanMeals.length && ev.extras.kcal === 0;

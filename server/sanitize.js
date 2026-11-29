@@ -16,6 +16,9 @@ const PLANNED = ['spin', 'lift'];
 const COMP_MODES = ['food', 'mix', 'exercise'];
 const TARGET_KEYS = ['z2', 'tempo', 'intervalado', 'livre', 'musculacao', 'outro'];
 const SOURCES = ['padrao', 'ajustes', 'arquivo', 'migracao'];
+const HABIT_WHEN = ['todos', 'spinning', 'musculacao', 'descanso'];
+const HABIT_ICONS = ['agua', 'fibra', 'cha', 'cafe', 'suplemento', 'sono', 'outro'];
+const MAX_HABITS = 12;
 
 export function isDate(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -148,7 +151,21 @@ export function sanitizeDay(input) {
     exercises: Array.isArray(input.exercises) ? input.exercises.slice(0, 20).map(exercise) : [],
     steps: steps === undefined ? undefined : Math.round(steps),
     absorbed: absorbed ? Math.round(absorbed) : undefined,
+    habits: dayHabits(input.habits),
   });
+}
+
+/** Contagem de cada hábito no dia ({ agua: 8, fibra: 1 }). Zeros são descartados. */
+function dayHabits(h) {
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return undefined;
+  const out = {};
+  for (const [id, v] of Object.entries(h)) {
+    if (!ID_RE.test(id)) continue;
+    if (Object.keys(out).length >= MAX_HABITS * 2) break;
+    const n = num(v, 0, 50);
+    if (n) out[id] = Math.round(n);
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function sanitizeMeasurement(m, id) {
@@ -339,6 +356,32 @@ function training(t) {
   };
 }
 
+function habitList(v) {
+  if (!Array.isArray(v)) return undefined;
+  const seen = new Set();
+  const out = [];
+  for (const h of v.slice(0, MAX_HABITS * 2)) {
+    if (!h || typeof h !== 'object' || !ID_RE.test(String(h.id)) || seen.has(h.id)) continue;
+    const name = str(h.name, 60);
+    const target = num(h.target, 1, 30);
+    if (!name || target === undefined) continue;
+    seen.add(h.id);
+    out.push(
+      clean({
+        id: h.id,
+        name,
+        detail: str(h.detail, 240),
+        target: Math.round(target),
+        unit: str(h.unit, 30),
+        when: oneOf(h.when, HABIT_WHEN) ?? 'todos',
+        icon: oneOf(h.icon, HABIT_ICONS),
+      }),
+    );
+    if (out.length >= MAX_HABITS) break;
+  }
+  return out;
+}
+
 function subsList(v) {
   return Array.isArray(v)
     ? v
@@ -387,6 +430,7 @@ export function sanitizeProtocol(p) {
           .map((x) => ({ meal: x.meal, food: x.food, from: num(x.from, 0, 5000) ?? 0, to: num(x.to, 0, 5000) ?? 0 }))
       : [],
     substitutions: { carbs: subsList(p.substitutions?.carbs), proteins: subsList(p.substitutions?.proteins) },
+    habits: habitList(p.habits),
   });
 }
 

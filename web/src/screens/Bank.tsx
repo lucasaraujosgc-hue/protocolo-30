@@ -61,7 +61,7 @@ export function Bank() {
     if (ok) toast(`Plano de compensação ativado a partir de ${startToday ? 'hoje' : 'amanhã'}`);
   };
 
-  const series = [{ points: bank.rows.map((r) => ({ date: r.date, value: r.cumulative })), color: '#7aa2f7', area: true }];
+  const series = [{ points: bank.rows.map((r) => ({ date: r.date, value: r.cumulative })), color: '#1fae62', area: true }];
   const rows = [...bank.rows].reverse();
 
   return (
@@ -281,7 +281,7 @@ function LedgerRow({ r, open, onToggle }: { r: BankRow; open: boolean; onToggle:
   const ev = r.ev;
   const cf = ev.creditFactor;
   return (
-    <div style={{ borderBottom: '1px dashed rgba(120,200,255,.1)' }}>
+    <div style={{ borderBottom: '1px dashed var(--line-2)' }}>
       <button className="row" style={{ width: '100%', padding: '10px 0', textAlign: 'left' }} onClick={onToggle}>
         <div style={{ width: 92 }}>
           <div className="small">{fmtLong(r.date)}</div>

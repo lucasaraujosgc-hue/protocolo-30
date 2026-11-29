@@ -21,7 +21,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Peso',
     guide: 'Ao acordar, depois de urinar e antes de beber água. Mesma balança, sem roupa ou com a mesma roupa. Marque "em jejum".',
     lowerIsBetter: true,
-    color: '#2ee6ff',
+    color: '#0891b2',
   },
   {
     key: 'waistNavel',
@@ -31,7 +31,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Tronco',
     guide: 'Em pé, abdômen relaxado. Fita na linha do umbigo, paralela ao chão, no fim de uma expiração normal. Não encolha a barriga.',
     lowerIsBetter: true,
-    color: '#ff4fd8',
+    color: '#e0409f',
   },
   {
     key: 'waistNarrow',
@@ -41,7 +41,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Tronco',
     guide: 'No ponto mais fino entre a última costela e o osso do quadril, fim de uma expiração normal.',
     lowerIsBetter: true,
-    color: '#c77dff',
+    color: '#9b51e0',
   },
   {
     key: 'neck',
@@ -51,7 +51,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Tronco',
     guide: 'Logo abaixo do pomo de Adão, com a fita levemente inclinada para baixo na frente. Olhe para a frente, ombros relaxados.',
     lowerIsBetter: true,
-    color: '#6b8cff',
+    color: '#4f6ef7',
   },
   {
     key: 'chest',
@@ -61,7 +61,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Tronco',
     guide: 'Na linha dos mamilos, braços relaxados ao lado do corpo, no fim de uma expiração normal.',
     lowerIsBetter: true,
-    color: '#4dd8ff',
+    color: '#0ea5e9',
   },
   {
     key: 'hip',
@@ -71,7 +71,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Tronco',
     guide: 'Na parte mais larga dos glúteos, com os pés juntos.',
     lowerIsBetter: true,
-    color: '#ffc24d',
+    color: '#e69a00',
   },
   {
     key: 'armRelaxed',
@@ -81,7 +81,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Membros',
     guide: 'Braço direito solto ao lado do corpo, no meio do caminho entre o ombro e o cotovelo.',
     lowerIsBetter: false,
-    color: '#9dff6a',
+    color: '#3fae2a',
   },
   {
     key: 'armFlexed',
@@ -91,7 +91,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Membros',
     guide: 'Mesmo ponto do braço relaxado, com o cotovelo a 90° e o bíceps contraído.',
     lowerIsBetter: false,
-    color: '#3dffa8',
+    color: '#12a875',
   },
   {
     key: 'thigh',
@@ -101,7 +101,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Membros',
     guide: 'Coxa direita, no meio entre a virilha e o joelho, em pé com o peso dividido nas duas pernas.',
     lowerIsBetter: false,
-    color: '#ff8a5c',
+    color: '#f0643a',
   },
   {
     key: 'calf',
@@ -111,7 +111,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Membros',
     guide: 'Panturrilha direita, na parte mais grossa, em pé.',
     lowerIsBetter: false,
-    color: '#ffe066',
+    color: '#c9a400',
   },
   {
     key: 'restingHr',
@@ -121,7 +121,7 @@ export const MEASURES: MeasureMeta[] = [
     group: 'Saúde',
     guide: 'Média da semana no app Saúde do iPhone (Frequência cardíaca em repouso).',
     lowerIsBetter: true,
-    color: '#ff5577',
+    color: '#e5484d',
   },
 ];
 

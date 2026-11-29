@@ -15,6 +15,7 @@ import {
   latestValues,
   makeMealLog,
   navyBf,
+  pendingDays,
   planCompensation,
   plateOf,
   review,
@@ -380,14 +381,20 @@ describe('horários do dia', () => {
     expect(timesOf(baseState(), MONDAY)).toEqual(['06:15', '10:00', '13:00', '16:00', '18:45']);
   });
 
-  it('café atrasado empurra as próximas, mas o pré-treino respeita o treino e o jantar fica', () => {
+  it('café um pouco atrasado não mexe no resto: o lanche continua a mais de 2h30 dele', () => {
     const s = ate(MONDAY, 'cafe', '06:57')(baseState());
-    expect(timesOf(s, MONDAY)).toEqual(['06:57', '10:40', '13:40', '16:30', '18:45']);
+    expect(timesOf(s, MONDAY)).toEqual(['06:57', '10:00', '13:00', '16:00', '18:45']);
   });
 
-  it('almoço adiantado antecipa o pré-treino', () => {
+  it('café às 08:00 depois do spinning: só o lanche anda, o almoço fica', () => {
+    const TUESDAY = '2026-11-24';
+    const s = ate(TUESDAY, 'cafe', '08:00')(baseState());
+    expect(timesOf(s, TUESDAY)).toEqual(['08:00', '10:30', '13:00', '16:00', '18:45']);
+  });
+
+  it('almoço adiantado antecipa o pré-treino, e o jantar fica preso ao treino', () => {
     const s = ate(MONDAY, 'almoco', '12:00')(baseState());
-    expect(timesOf(s, MONDAY)).toEqual(['06:15', '10:00', '12:00', '15:00', '18:45']);
+    expect(timesOf(s, MONDAY)).toEqual(['06:15', '10:00', '12:00', '15:30', '18:45']);
   });
 
   it('almoço muito tarde: pré-treino fica preso ao treino e avisa que está perto', () => {
@@ -395,12 +402,24 @@ describe('horários do dia', () => {
     const ev = evalDay(s, MONDAY, { today: MONDAY, nowMin: 16 * 60 });
     expect(ev.meals.map((m) => m.time)).toEqual(['06:15', '10:00', '15:45', '16:30', '18:45']);
     expect(ev.meals[3].tight).toBe(true);
+    expect(ev.meals[4].tight).toBe(false);
     expect(ev.meals[3].passed).toBe(false);
   });
 
-  it('domingo sem treino: atraso passa para todas, até o limite das 20:30', () => {
-    expect(timesOf(ate(SUNDAY, 'almoco', '14:00')(baseState()), SUNDAY)).toEqual(['06:15', '10:00', '14:00', '17:00', '19:45']);
-    expect(timesOf(ate(SUNDAY, 'almoco', '15:00')(baseState()), SUNDAY)).toEqual(['06:15', '10:00', '15:00', '18:00', '20:30']);
+  it('domingo sem treino: atraso passa adiante, até o limite das 20:30', () => {
+    expect(timesOf(ate(SUNDAY, 'almoco', '14:00')(baseState()), SUNDAY)).toEqual(['06:15', '10:00', '14:00', '16:30', '19:00']);
+    expect(timesOf(ate(SUNDAY, 'almoco', '15:00')(baseState()), SUNDAY)).toEqual(['06:15', '10:00', '15:00', '17:30', '20:00']);
+    const late = evalDay(ate(SUNDAY, 'almoco', '16:30')(baseState()), SUNDAY, { today: SUNDAY, nowMin: 17 * 60 });
+    expect(late.meals.map((m) => m.time)).toEqual(['06:15', '10:00', '16:30', '19:00', '20:30']);
+    expect(late.meals[4].tight).toBe(true);
+  });
+
+  it('refeição pulada não segura horário', () => {
+    const s = withDay(ate(MONDAY, 'cafe', '08:00')(baseState()), MONDAY, (d) => {
+      d.meals.lanche = makeMealLog(PLAN, MEAL.lanche, 'skipped', { time: '09:00' });
+    });
+    // O almoço se guia pelo café (08:00 + 2h30 = 10:30 é antes das 13:00): fica no horário.
+    expect(timesOf(s, MONDAY)).toEqual(['08:00', '10:30', '13:00', '16:00', '18:45']);
   });
 
   it('diferença pequena (menos de 15 min) não mexe nos horários', () => {
@@ -419,5 +438,57 @@ describe('horários do dia', () => {
     expect(blocksMinutes(t.sessions.z2.blocks)).toBe(30);
     expect(blocksMinutes(t.sessions.tempo.blocks)).toBe(30);
     expect(blocksMinutes(t.sessions.intervalado.blocks)).toBe(30);
+  });
+});
+
+describe('treino feito diferente da agenda', () => {
+  it('sem calorias do relógio, estima pelo treino que você fez', () => {
+    // Quarta (25/11) é o dia forte: agenda "tempo". Fez um Z2 e não anotou as calorias.
+    const WED = '2026-11-25';
+    const s = withDay(baseState(), WED, (d) => {
+      d.exercises.push({ id: 'x', kind: 'spinning', template: 'z2', status: 'done', plannedKey: 'spin', at: '' });
+    });
+    const ev = evalDay(s, WED, { today: '2026-11-26', nowMin: 600 });
+    const spin = ev.sessions.find((x) => x.planned.key === 'spin')!;
+    expect(spin.planned.template).toBe('tempo');
+    const tg = exerciseTargets(PROTO, calibrationSamples(s));
+    expect(spin.dev).toBe(tg.z2.value - tg.tempo.value);
+  });
+});
+
+describe('hábitos e pendências', () => {
+  it('hábitos valem pelo tipo de dia e contam o que foi marcado', () => {
+    const TUE = '2026-11-24';
+    const SUN = '2026-11-29';
+    const s = withDay(baseState(), TUE, (d) => {
+      d.habits = { agua: 7, cafe_spin: 1 };
+    });
+    const tue = evalDay(s, TUE, { today: TUE, nowMin: 600 });
+    const ids = tue.habits.map((h) => h.habit.id);
+    expect(ids).toContain('cafe_spin');
+    expect(tue.habits.find((h) => h.habit.id === 'agua')).toMatchObject({ done: 7, complete: false });
+    expect(tue.habits.find((h) => h.habit.id === 'cafe_spin')).toMatchObject({ done: 1, complete: true });
+    // Domingo não tem spinning: o café pré-treino não aparece.
+    expect(evalDay(s, SUN, { today: SUN, nowMin: 600 }).habits.map((h) => h.habit.id)).not.toContain('cafe_spin');
+  });
+
+  it('lista o que falta registrar: refeições que passaram, treinos encerrados e passos de dias fechados', () => {
+    const TODAY = '2026-11-24'; // terça: spinning 05:30 e musculação 17:00
+    let s = withDay(baseState(), START, (d) => {
+      for (const m of PLAN.meals) d.meals[m.id] = makeMealLog(PLAN, m, 'planned');
+      d.exercises.push({ id: 'l', kind: 'musculacao', status: 'done', plannedKey: 'lift', at: '' });
+    });
+    s = withDay(s, TODAY, (d) => {
+      d.meals.cafe = makeMealLog(PLAN, MEAL.cafe, 'planned', { time: '06:15' });
+    });
+    const list = pendingDays(s, { today: TODAY, nowMin: 11 * 60 });
+    const today = list.find((x) => x.date === TODAY)!;
+    expect(today.meals.map((m) => m.meal.id)).toEqual(['lanche']);
+    expect(today.sessions.map((x) => x.planned.key)).toEqual(['spin']);
+    expect(today.steps).toBe(false);
+    const mon = list.find((x) => x.date === START)!;
+    expect(mon.meals).toEqual([]);
+    expect(mon.steps).toBe(true);
+    expect(mon.count).toBe(1);
   });
 });

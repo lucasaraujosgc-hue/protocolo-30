@@ -68,7 +68,7 @@ export interface Preset {
   p: number;
   c: number;
   f: number;
-  category: 'Lanches e besteiras' | 'Refeições' | 'Doces' | 'Bebidas';
+  category: 'Leves e proteicos' | 'Lanches e besteiras' | 'Refeições' | 'Doces' | 'Bebidas';
 }
 
 /**
@@ -76,6 +76,16 @@ export interface Preset {
  * Se souber o rótulo ou o tamanho real, ajuste as calorias antes de salvar.
  */
 export const PRESETS: Preset[] = [
+  // Trocas leves: para matar a fome ou a vontade de doce sem estourar o dia.
+  { id: 'cha', name: 'Chá sem açúcar', portion: '1 xícara (200 ml)', kcal: 2, p: 0, c: 0.4, f: 0, category: 'Leves e proteicos' },
+  { id: 'cafe_preto', name: 'Café preto sem açúcar', portion: '1 xícara (100 ml)', kcal: 2, p: 0.1, c: 0, f: 0, category: 'Leves e proteicos' },
+  { id: 'gelatina_zero', name: 'Gelatina zero', portion: '1 pote (~110 g)', kcal: 10, p: 1.5, c: 0.5, f: 0, category: 'Leves e proteicos' },
+  { id: 'pepino', name: 'Pepino', portion: '1 médio (~150 g)', kcal: 23, p: 1, c: 5.4, f: 0.2, category: 'Leves e proteicos' },
+  { id: 'cenoura_crua', name: 'Cenoura crua', portion: '1 média (~70 g)', kcal: 29, p: 0.7, c: 6.7, f: 0.2, category: 'Leves e proteicos' },
+  { id: 'ovo_cozido', name: 'Ovo cozido', portion: '1 unidade (~50 g)', kcal: 73, p: 6.3, c: 0.6, f: 5, category: 'Leves e proteicos' },
+  { id: 'shake_whey', name: 'Shake de whey com água', portion: '1 scoop (30 g)', kcal: 120, p: 24, c: 3, f: 1.5, category: 'Leves e proteicos' },
+  { id: 'iogurte_desnatado', name: 'Iogurte natural desnatado', portion: '1 pote (170 g)', kcal: 70, p: 6.5, c: 9.8, f: 0.5, category: 'Leves e proteicos' },
+  { id: 'atum_agua', name: 'Atum em água (drenado)', portion: '1 lata (~120 g)', kcal: 139, p: 30.6, c: 0, f: 1, category: 'Leves e proteicos' },
   { id: 'pizza_mussarela', name: 'Pizza de muçarela', portion: '1 fatia (~110 g)', kcal: 290, p: 13, c: 36, f: 11, category: 'Lanches e besteiras' },
   { id: 'pizza_calabresa', name: 'Pizza de calabresa', portion: '1 fatia (~110 g)', kcal: 320, p: 13, c: 34, f: 15, category: 'Lanches e besteiras' },
   { id: 'hamburguer', name: 'Hambúrguer de lanchonete', portion: '1 sanduíche', kcal: 560, p: 30, c: 45, f: 28, category: 'Lanches e besteiras' },

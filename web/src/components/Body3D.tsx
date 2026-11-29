@@ -326,14 +326,14 @@ class Rig {
   private rings = new Map<RingKey, { obj: THREE.Group; mesh: THREE.Mesh }>();
   private sphere = new THREE.SphereGeometry(1, 32, 20);
   private material: THREE.Material;
-  private ringMaterial = new THREE.MeshBasicMaterial({ color: '#7aa2f7' });
+  private ringMaterial = new THREE.MeshBasicMaterial({ color: '#4f7cf5' });
   ringFront = new Map<RingKey, THREE.Vector3>();
 
   constructor(m: BodyMeasures, style: RigStyle) {
     this.material =
       style === 'solid'
-        ? new THREE.MeshStandardMaterial({ color: '#c9cdd4', roughness: 0.78, metalness: 0.02 })
-        : new THREE.MeshBasicMaterial({ color: '#7aa2f7', transparent: true, opacity: 0.16, depthWrite: false });
+        ? new THREE.MeshStandardMaterial({ color: '#a9b2bf', roughness: 0.72, metalness: 0.02 })
+        : new THREE.MeshBasicMaterial({ color: '#1fae62', transparent: true, opacity: 0.2, depthWrite: false });
     const spec = buildSpecs(m);
     for (const [name, p] of Object.entries(spec.parts)) {
       const obj = new THREE.Group();
@@ -414,8 +414,8 @@ function shadowTexture() {
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
   const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0, 'rgba(0,0,0,0.55)');
-  grd.addColorStop(0.6, 'rgba(0,0,0,0.18)');
+  grd.addColorStop(0, 'rgba(16,24,40,0.28)');
+  grd.addColorStop(0.6, 'rgba(16,24,40,0.08)');
   grd.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 256, 256);
@@ -467,11 +467,11 @@ export default function Body3D({
     camera.position.set(0, H * 0.55, H * 2.45);
     camera.lookAt(0, H * 0.5, 0);
 
-    scene.add(new THREE.HemisphereLight('#ffffff', '#5b606a', 1.15));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#7a808c', 1.1));
     const key = new THREE.DirectionalLight('#ffffff', 1.7);
     key.position.set(1.4, 2.6, 2.4);
     scene.add(key);
-    const rim = new THREE.DirectionalLight('#b9c8ff', 0.6);
+    const rim = new THREE.DirectionalLight('#cfe0ff', 0.5);
     rim.position.set(-2, 1.6, -1.8);
     scene.add(rim);
 
@@ -652,13 +652,14 @@ export default function Body3D({
             borderRadius: 8,
             fontSize: 12.5,
             fontWeight: 500,
-            background: 'rgba(15,16,18,.85)',
-            border: '1px solid rgba(255,255,255,.12)',
-            color: '#ededee',
+            background: 'rgba(255,255,255,.94)',
+            border: '1px solid #e3e6eb',
+            boxShadow: '0 2px 8px rgba(16,24,40,.08)',
+            color: '#16181d',
             whiteSpace: 'nowrap',
           }}
         >
-          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: '#7aa2f7', marginRight: 7 }} />
+          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: '#4f7cf5', marginRight: 7 }} />
           {label}
         </div>
       )}

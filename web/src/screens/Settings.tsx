@@ -1,7 +1,7 @@
 import { Copy, Download, FileUp, History, LogOut, Share2, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ProtocolUploadSheet } from '../components/ProtocolUpload';
-import { NumberField, Sheet, Switch } from '../components/ui';
+import { Avatar, NumberField, Switch } from '../components/ui';
 import { api } from '../lib/api';
 import { fmtShort, weekdayShort } from '../lib/dates';
 import { currentWeight } from '../lib/engine';
@@ -10,7 +10,8 @@ import { fmtInt } from '../lib/format';
 import { defaultFrom, diffProtocols, newId, protocolKey, sortProtocols, upsertVersion, validateProtocol } from '../lib/protocol';
 import { copyText, fmtBytes, shareFile } from '../lib/share';
 import { useStore } from '../lib/store';
-import type { Profile, Protocol, TargetKey } from '../lib/types';
+import { DEFAULT_HABITS, normHabit, WHEN_LABEL } from '../lib/habits';
+import type { Habit, Profile, Protocol, TargetKey } from '../lib/types';
 import { TARGET_KEYS } from '../lib/types';
 
 const SOURCE_LABEL: Record<Protocol['source'], string> = {
@@ -20,26 +21,39 @@ const SOURCE_LABEL: Record<Protocol['source'], string> = {
   arquivo: 'arquivo importado',
 };
 
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
-  const { logout, protocol } = useStore();
+/** Aba "Eu": perfil, dados para a IA, protocolo, hábitos e backup. */
+export function MeScreen() {
+  const { state, today, logout, protocol } = useStore();
   const [upload, setUpload] = useState(false);
   // O editor recomeça do zero quando a versão em vigor muda (ex.: depois de importar um arquivo).
   const editorKey = useMemo(() => protocolKey(protocol), [protocol]);
+  const p = state.profile;
+  const w = currentWeight(state, today, 0);
+  const bmi = p && w ? w / (p.heightCm / 100) ** 2 : 0;
   return (
-    <Sheet title="Ajustes" onClose={onClose} full>
-      <div className="stack" style={{ paddingBottom: 40 }}>
-        <DataCard onUpload={() => setUpload(true)} />
-        <ProtocolVersions />
-        <ProfileCard />
-        <StartDateCard />
-        <ProtocolEditor key={editorKey} />
-        <BackupCard />
-        <button className="btn danger block" onClick={logout}>
-          <LogOut size={16} /> Sair
-        </button>
+    <div className="screen">
+      <div className="card me-card">
+        <Avatar name={p?.name} size={58} />
+        <div style={{ minWidth: 0 }}>
+          <div className="me-name ellipsis">{p?.name || 'Seu perfil'}</div>
+          <div className="small muted">
+            {p ? `${p.age} anos · ${fmtInt(p.heightCm)} cm` : ''}
+            {w ? ` · ${String(Math.round(w * 10) / 10).replace('.', ',')} kg` : ''}
+            {bmi ? ` · IMC ${String(Math.round(bmi * 10) / 10).replace('.', ',')}` : ''}
+          </div>
+        </div>
       </div>
+      <DataCard onUpload={() => setUpload(true)} />
+      <ProtocolVersions />
+      <ProtocolEditor key={editorKey} />
+      <ProfileCard />
+      <StartDateCard />
+      <BackupCard />
+      <button className="btn danger block" onClick={logout}>
+        <LogOut size={16} /> Sair
+      </button>
       {upload && <ProtocolUploadSheet onClose={() => setUpload(false)} />}
-    </Sheet>
+    </div>
   );
 }
 
@@ -381,6 +395,8 @@ function ProtocolEditor() {
         </div>
       </div>
 
+      <HabitsEditor habits={d.habits} onChange={(habits) => setD({ ...d, habits })} />
+
       {dirty && (
         <div className="card hot">
           <label className="field">
@@ -420,6 +436,82 @@ function ProtocolEditor() {
         </div>
       )}
     </>
+  );
+}
+
+/* ------------------------------------------------------------- hábitos */
+
+function HabitsEditor({ habits, onChange }: { habits: Habit[]; onChange: (h: Habit[]) => void }) {
+  const [name, setName] = useState('');
+  const [target, setTarget] = useState<number | undefined>(1);
+  const missing = DEFAULT_HABITS.filter((h) => !habits.some((x) => x.id === h.id));
+  const set = (i: number, patch: Partial<Habit>) => onChange(habits.map((h, j) => (j === i ? { ...h, ...patch } : h)));
+  const add = () => {
+    const h = normHabit({ name: name.trim(), target: Math.round(target ?? 1) });
+    if (!h) return;
+    let id = h.id;
+    for (let k = 2; habits.some((x) => x.id === id); k++) id = `${h.id.slice(0, 27)}_${k}`;
+    onChange([...habits, { ...h, id }]);
+    setName('');
+    setTarget(1);
+  };
+  return (
+    <div className="card">
+      <div className="card-title">
+        <h3>Hábitos do dia</h3>
+        <span className="tiny muted">não entram nas calorias</span>
+      </div>
+      <div className="list">
+        {habits.map((h, i) => (
+          <div key={h.id} className="list-row" style={{ alignItems: 'flex-start' }}>
+            <div className="grow">
+              <div style={{ fontWeight: 600 }}>{h.name}</div>
+              <div className="tiny muted">
+                {WHEN_LABEL[h.when ?? 'todos']}
+                {h.detail ? ` · ${h.detail}` : ''}
+              </div>
+            </div>
+            <div className="stepper">
+              <button aria-label={`Menos: ${h.name}`} disabled={h.target <= 1} onClick={() => set(i, { target: h.target - 1 })}>
+                −
+              </button>
+              <span className="num">{h.target}×</span>
+              <button aria-label={`Mais: ${h.name}`} disabled={h.target >= 30} onClick={() => set(i, { target: h.target + 1 })}>
+                +
+              </button>
+            </div>
+            <button className="icon-btn flat" aria-label={`Tirar ${h.name}`} onClick={() => onChange(habits.filter((_, j) => j !== i))}>
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+        {!habits.length && <div className="muted small">Nenhum hábito nesta versão.</div>}
+      </div>
+      {missing.length > 0 && (
+        <div className="chips wrap" style={{ marginTop: 10 }}>
+          <span className="tiny muted" style={{ alignSelf: 'center' }}>
+            Sugestões:
+          </span>
+          {missing.map((h) => (
+            <button key={h.id} className="chip" onClick={() => onChange([...habits, structuredClone(h)])}>
+              + {h.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ gap: 6, marginTop: 10, alignItems: 'flex-end' }}>
+        <label className="field grow">
+          <span>Novo hábito</span>
+          <input className="input" value={name} placeholder="Ex.: Creatina 3 g" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div style={{ width: 84 }}>
+          <NumberField label="Vezes" value={target} onChange={setTarget} decimals={false} />
+        </div>
+        <button className="btn" disabled={!name.trim() || habits.length >= 12} onClick={add}>
+          Incluir
+        </button>
+      </div>
+    </div>
   );
 }
 

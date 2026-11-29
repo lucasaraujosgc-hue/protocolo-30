@@ -1,5 +1,6 @@
 import { fmtShort, isISODate, weekdayShort } from './dates';
 import { foodIndex } from './foods';
+import { DEFAULT_HABITS, habitErrors, normHabit, WATER } from './habits';
 import { DEFAULT_LADDER, DEFAULT_MEALS, DEFAULT_SUBSTITUTIONS, DEFAULT_TOTALS, mealsTotalsWith } from './plan';
 import { DEFAULT_SESSIONS, DEFAULT_START, defaultTraining, scheduleWarnings } from './schedule';
 import type {
@@ -49,6 +50,7 @@ export function defaultProtocol(from = DEFAULT_START): Protocol {
     bank: { ...DEFAULT_BANK },
     reductionLadder: structuredClone(DEFAULT_LADDER),
     substitutions: structuredClone(DEFAULT_SUBSTITUTIONS),
+    habits: structuredClone(DEFAULT_HABITS),
   };
 }
 
@@ -79,6 +81,8 @@ export function completeProtocol(p: Partial<Protocol> & { from: string }): Proto
       carbs: p.substitutions?.carbs ?? d.substitutions.carbs,
       proteins: p.substitutions?.proteins ?? d.substitutions.proteins,
     },
+    // Versões salvas antes dos hábitos ganham só a água: o resto do plano não vale para trás.
+    habits: Array.isArray(p.habits) ? p.habits : [structuredClone(WATER)],
   };
 }
 
@@ -92,6 +96,8 @@ export function migrateLegacy(s: LegacySettings | null, startDate: string): Prot
   const base = defaultProtocol(startDate);
   if (!s) return [base];
   base.source = 'migracao';
+  // Dados de antes dos hábitos: o plano daquela época não tinha os lembretes novos.
+  base.habits = [structuredClone(WATER)];
   const t = base.training;
   if (isDays(s.liftDays)) t.liftDays = s.liftDays;
   if (isDays(s.legDays)) t.legDays = s.legDays;
@@ -171,7 +177,7 @@ export interface ProtocolFile {
   nome: string;
   aPartirDe: string;
   observacoes: string;
-  protocolo: Pick<Protocol, 'targets' | 'meals' | 'foods' | 'training' | 'bank' | 'reductionLadder' | 'substitutions'>;
+  protocolo: Pick<Protocol, 'targets' | 'meals' | 'foods' | 'training' | 'bank' | 'reductionLadder' | 'substitutions' | 'habits'>;
 }
 
 export function toProtocolFile(p: Protocol): ProtocolFile {
@@ -189,6 +195,7 @@ export function toProtocolFile(p: Protocol): ProtocolFile {
       bank: p.bank,
       reductionLadder: p.reductionLadder,
       substitutions: p.substitutions,
+      habits: p.habits,
     },
   };
 }
@@ -239,6 +246,9 @@ const SECTION_ALIASES: Record<string, string> = {
   substitutions: 'substitutions',
   substituicoes: 'substitutions',
   'substituições': 'substitutions',
+  habits: 'habits',
+  habitos: 'habits',
+  'hábitos': 'habits',
 };
 
 function pickSections(obj: Record<string, unknown>): Record<string, unknown> {
@@ -456,6 +466,7 @@ export function mergeProtocol(base: Protocol, parsed: ParsedProtocol, from: stri
     if (carbs) next.substitutions.carbs = carbs;
     if (proteins) next.substitutions.proteins = proteins;
   }
+  if (Array.isArray(p.habits)) next.habits = p.habits.map(normHabit).filter((h): h is NonNullable<typeof h> => !!h);
   return next;
 }
 
@@ -541,6 +552,8 @@ export function validateProtocol(p: Protocol, ctx: { today: string; startDate: s
   else if (b.foodFloor < 1800) warnings.push(`Piso de ${b.foodFloor} kcal é baixo para quem treina duas vezes por dia.`);
   if (!inRange(b.maxExtraActive, 0, 1200)) errors.push('A atividade extra máxima deve ficar entre 0 e 1.200 kcal.');
 
+  errors.push(...habitErrors(p.habits));
+
   const badSteps = p.reductionLadder.filter((s) => !p.meals.some((m) => m.id === s.meal && m.items.some((i) => i.food === s.food)));
   if (badSteps.length) warnings.push(`${badSteps.length} passo(s) da ordem de cortes citam alimentos que não estão no cardápio e serão ignorados.`);
   return { errors, warnings, menuKcal };
@@ -611,5 +624,14 @@ export function diffProtocols(a: Protocol, b: Protocol): { title: string; lines:
   if (!same(a.reductionLadder, b.reductionLadder)) bk.push('Ordem de cortes alterada');
   if (!same(a.substitutions, b.substitutions)) bk.push('Substituições alteradas');
   if (bk.length) out.push({ title: 'Banco e cortes', lines: bk });
+
+  const hb: string[] = [];
+  for (const h of b.habits) {
+    const old = a.habits.find((x) => x.id === h.id);
+    if (!old) hb.push(`Novo: ${h.name}${h.target > 1 ? ` (${h.target}×/dia)` : ''}`);
+    else if (!same(old, h)) hb.push(`Alterado: ${h.name}${old.target !== h.target ? ` (${old.target} → ${h.target}×/dia)` : ''}`);
+  }
+  for (const h of a.habits) if (!b.habits.some((x) => x.id === h.id)) hb.push(`Removido: ${h.name}`);
+  if (hb.length) out.push({ title: 'Hábitos', lines: hb });
   return out;
 }

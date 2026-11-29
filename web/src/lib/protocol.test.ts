@@ -216,6 +216,36 @@ describe('exportação para IA', () => {
     expect(diffProtocols(s.protocols[0], next)).toEqual([]);
     // o modelo de atualização também é um protocolo parcial válido
     const tpl = parseProtocolInput(JSON.stringify(data.formatoDeAtualizacao));
-    expect(Object.keys(tpl.patch).sort()).toEqual(['bank', 'foods', 'meals', 'targets', 'training']);
+    expect(Object.keys(tpl.patch).sort()).toEqual(['bank', 'foods', 'habits', 'meals', 'targets', 'training']);
+  });
+});
+
+describe('hábitos no protocolo', () => {
+  it('versões antigas, sem hábitos, ganham só a água', () => {
+    const old = { ...defaultProtocol('2026-11-23') } as Partial<Protocol> & { from: string };
+    delete old.habits;
+    expect(completeProtocol(old).habits.map((h) => h.id)).toEqual(['agua']);
+  });
+
+  it('o arquivo leva os hábitos e a importação aceita nomes em português', () => {
+    const base = defaultProtocol('2026-11-23');
+    const file = toProtocolFile(base);
+    expect(file.protocolo.habits.length).toBeGreaterThan(1);
+    const parsed = parseProtocolInput(
+      JSON.stringify({ aPartirDe: '2026-11-30', protocolo: { habitos: [{ nome: 'Creatina 3 g', meta: 1, quando: 'todos' }, { nome: 'Água', id: 'agua', meta: 14 }] } }),
+    );
+    const next = mergeProtocol(base, parsed, '2026-11-30');
+    expect(next.habits.map((h) => [h.id, h.target, h.icon])).toEqual([
+      ['creatina_3_g', 1, 'suplemento'],
+      ['agua', 14, 'agua'],
+    ]);
+    expect(diffProtocols(base, next).find((x) => x.title === 'Hábitos')?.lines.length).toBeGreaterThan(0);
+  });
+
+  it('recusa meta de hábito fora da faixa', () => {
+    const p = defaultProtocol('2026-11-23');
+    p.habits[0].target = 0;
+    const r = validateProtocol(p, { today: '2026-11-23', startDate: '2026-11-23' });
+    expect(r.errors.some((e) => e.includes('Hábito'))).toBe(true);
   });
 });

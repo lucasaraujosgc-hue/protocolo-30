@@ -8,7 +8,7 @@ import { fmtInt } from '../lib/format';
 import { ZONE_COLORS } from '../lib/schedule';
 import { useStore } from '../lib/store';
 import type { ExerciseLog, SpinTemplate } from '../lib/types';
-import { ExtraSessionRow, SessionRow, exerciseName } from './Home';
+import { ExtraSessionRow, SessionRow, exerciseName } from '../components/SessionRows';
 
 export function Training() {
   const { state, today, nowMin, samples, saveDay, toast } = useStore();

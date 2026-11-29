@@ -27,7 +27,8 @@ interface StoreValue {
   saveProfile: (p: Profile) => Promise<boolean>;
   saveCompensation: (c: Compensation | null) => Promise<boolean>;
   replaceState: (raw: RawState) => void;
-  toast: (msg: string, kind?: ToastKind) => void;
+  /** Aviso rápido no topo. Com `action`, mostra um botão (ex.: Desfazer) e fica mais tempo. */
+  toast: (msg: string, kind?: ToastKind, action?: ToastAction) => void;
   logout: () => Promise<void>;
 }
 
@@ -59,6 +60,12 @@ interface Toast {
   id: number;
   msg: string;
   kind: ToastKind;
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 export function StoreProvider({
@@ -77,10 +84,11 @@ export function StoreProvider({
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const toast = useCallback((msg: string, kind: ToastKind = 'ok') => {
+  const toast = useCallback((msg: string, kind: ToastKind = 'ok', action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, msg, kind }]);
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+    // Um aviso com botão substitui os outros: o Desfazer tem que ser do último registro.
+    setToasts((t) => [...(action ? t.filter((x) => !x.action) : t), { id, msg, kind, action }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 5500 : 3200);
   }, []);
 
   /** Aplica um estado vindo do servidor; se precisou migrar, grava o protocolo migrado. */
@@ -252,7 +260,18 @@ export function StoreProvider({
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>
-            {t.msg}
+            <span>{t.msg}</span>
+            {t.action && (
+              <button
+                className="toast-action"
+                onClick={() => {
+                  setToasts((all) => all.filter((x) => x.id !== t.id));
+                  t.action!.run();
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

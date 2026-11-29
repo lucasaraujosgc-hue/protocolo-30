@@ -6,14 +6,14 @@ export type RingKey = 'neck' | 'chest' | 'waistNarrow' | 'waistNavel' | 'hip' | 
 export const RING_KEYS: RingKey[] = ['neck', 'chest', 'waistNarrow', 'waistNavel', 'hip', 'arm', 'thigh', 'calf'];
 
 export const RING_META: Record<RingKey, { label: string; color: string }> = {
-  neck: { label: 'Pescoço', color: '#6b8cff' },
-  chest: { label: 'Peito', color: '#4dd8ff' },
-  waistNarrow: { label: 'Cintura estreita', color: '#c77dff' },
-  waistNavel: { label: 'Cintura umbigo', color: '#ff4fd8' },
-  hip: { label: 'Quadril', color: '#ffc24d' },
-  arm: { label: 'Braço', color: '#9dff6a' },
-  thigh: { label: 'Coxa', color: '#ff8a5c' },
-  calf: { label: 'Panturrilha', color: '#ffe066' },
+  neck: { label: 'Pescoço', color: '#4f6ef7' },
+  chest: { label: 'Peito', color: '#0ea5e9' },
+  waistNarrow: { label: 'Cintura estreita', color: '#9b51e0' },
+  waistNavel: { label: 'Cintura umbigo', color: '#e0409f' },
+  hip: { label: 'Quadril', color: '#e69a00' },
+  arm: { label: 'Braço', color: '#3fae2a' },
+  thigh: { label: 'Coxa', color: '#f0643a' },
+  calf: { label: 'Panturrilha', color: '#c9a400' },
 };
 
 export interface BodyMeasures {

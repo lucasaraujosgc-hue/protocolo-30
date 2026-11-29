@@ -4,6 +4,8 @@ import {
   bankSummary,
   calibrationSamples,
   composition,
+  dayBlank,
+  dayComplete,
   emaTrend,
   evalDay,
   exerciseTargets,
@@ -63,7 +65,8 @@ function promptText(state: AppState, today: string): string {
     'SE RECOMENDAR MUDANÇAS NO PROTOCOLO',
     `Entregue também um bloco de código JSON no formato "${FILE_TYPE}" (modelo em "formatoDeAtualizacao"). Ele importa esse arquivo em Ajustes → "Atualizar protocolo" e o app cria uma nova versão a partir da data "aPartirDe"; os dias anteriores continuam calculados com a versão antiga.`,
     '- Parta de "protocoloAtual" (já está nesse formato): copie e altere só o necessário.',
-    '- Pode mandar só as seções que mudaram dentro de "protocolo" (targets, meals, foods, training, bank, reductionLadder, substitutions); as que faltarem continuam iguais. Se mandar "meals", mande o cardápio inteiro.',
+    '- Pode mandar só as seções que mudaram dentro de "protocolo" (targets, meals, foods, training, bank, reductionLadder, substitutions, habits); as que faltarem continuam iguais. Se mandar "meals" ou "habits", mande a lista inteira.',
+    '- "habits" são lembretes diários sem calorias (água, fibra, chá, sono). Nada de chás ou cápsulas "termogênicas", diuréticas, laxativas ou fórmulas manipuladas para emagrecer.',
     `- "aPartirDe" normalmente é o dia seguinte (hoje é ${today}).`,
     '- A soma do cardápio deve bater com targets.kcal (±50 kcal) e os macros com p/c/f. Use os ids de "alimentosDisponiveis" com gramas do alimento pronto/cozido; para um alimento novo, inclua-o em "foods" com valores por 100 g.',
     '- Se não houver motivo para mudar o protocolo, diga isso e não gere o JSON.',
@@ -86,6 +89,9 @@ const COMO_LER: Record<string, string> = {
   registradoEm: 'Momento do registro no app, em UTC (ISO 8601).',
   'resumo.composicao': 'Estimativas por fórmula (RFM pela cintura e Marinha dos EUA pela cintura e pescoço). Não são exames; use como tendência.',
   'resumo.gastoAdaptativo': 'Gasto diário estimado pela balança: ingestão média − variação de peso × 7.700 kcal/kg, ignorando a semana 1. Só aparece com dados suficientes.',
+  'dias[].habitos': 'Hábitos do protocolo que valiam no dia (água em copos de 250 ml, fibra, chá, sono…): feito = vezes marcadas, meta = vezes previstas. Não entram nas calorias.',
+  'resumo.aderencia':
+    'diasNaMetaMais100 conta só os dias com todas as refeições registradas (dias em branco não entram, porque no banco a refeição sem registro vale como seguida). diasSemRegistro = dias fechados sem nenhuma refeição ou extra registrado.',
   protocolo: '"protocoloAtual" é a versão em vigor hoje, no mesmo formato aceito na importação. "historicoDeProtocolos" lista todas as versões e o que mudou em cada uma; cada dia informa a versão usada ("protocolo").',
 };
 
@@ -125,6 +131,7 @@ function formatoDeAtualizacao(today: string) {
         sessions: { z2: { name: 'Z2 30', zone: 'Zona 2', hr: '110–130 bpm', rpe: 'RPE 3–4', blocks: ['Aquecimento · 5 min', 'Treino · 22 min', 'Desaquecimento · 3 min'] } },
       },
       bank: { creditFactor: 0.75, maxFoodCut: 300, foodFloor: 1950, maxExtraActive: 300, autoCalibrate: true },
+      habits: [{ id: 'agua', name: 'Água', detail: '12 copos de 250 ml', target: 12, unit: 'copo de 250 ml', when: 'todos', icon: 'agua' }],
     },
     regras: {
       diasDaSemana: '0 = domingo, 1 = segunda … 6 = sábado.',
@@ -134,6 +141,8 @@ function formatoDeAtualizacao(today: string) {
       meals: 'ids em minúsculas, sem espaço (mantenha os existentes quando a refeição continuar a mesma); time em HH:MM; até 12 refeições.',
       bank: 'creditFactor 0,3–1; maxFoodCut 0–800; foodFloor 1.200–4.000; maxExtraActive 0–1.200.',
       reductionLadder: 'Opcional. Ordem dos cortes quando é preciso comer menos: [{ meal, food, from, to }] em gramas.',
+      habits:
+        'Opcional. Lembretes diários sem calorias: [{ id, name, detail, target (vezes por dia, 1–30), unit, when ("todos" | "spinning" | "musculacao" | "descanso"), icon ("agua" | "fibra" | "cha" | "cafe" | "suplemento" | "sono" | "outro") }]. Até 12.',
     },
   };
 }
@@ -223,6 +232,7 @@ function exportDay(day: DayEval, cumulative: number | null, raw: DayLog | undefi
     ],
     passos: day.steps ?? null,
     metaPassos: day.stepsTarget,
+    habitos: day.habits.length ? day.habits.map((h) => ({ id: h.habit.id, nome: h.habit.name, feito: h.done, meta: h.habit.target })) : undefined,
     banco:
       day.dayNumber >= 1
         ? {
@@ -310,7 +320,18 @@ export function buildAiExport(state: AppState, today: string, nowMin: number): E
   const rev = review(state, opts, bank);
   const tdee = adaptiveTdee(state, opts, bank);
   const closed = bank.rows.filter((r) => r.ev.dayNumber >= 1);
-  const onTarget = closed.filter((r) => Math.abs(r.ev.foodDev) <= 100).length;
+  const complete = closed.filter((r) => dayComplete(r.ev));
+  const blank = closed.filter((r) => dayBlank(r.ev));
+  const onTarget = complete.filter((r) => Math.abs(r.ev.foodDev) <= 100).length;
+  const habitStats = new Map<string, { nome: string; dias: number; cumpridos: number }>();
+  for (const r of closed) {
+    for (const h of r.ev.habits) {
+      const st = habitStats.get(h.habit.id) ?? { nome: h.habit.name, dias: 0, cumpridos: 0 };
+      st.dias += 1;
+      if (h.complete) st.cumpridos += 1;
+      habitStats.set(h.habit.id, st);
+    }
+  }
   let planned = 0;
   let done = 0;
   let mealsDue = 0;
@@ -361,11 +382,14 @@ export function buildAiExport(state: AppState, today: string, nowMin: number): E
     banco: { saldoDiasFechados: r0(bank.closed), saldoHojeProjecao: r0(bank.today.balance), saldoTotalProjetado: r0(bank.projected) },
     aderencia: {
       diasFechados: closed.length,
+      diasComTudoRegistrado: complete.length,
+      diasSemRegistro: blank.length,
       diasNaMetaMais100: onTarget,
       refeicoesRegistradas: `${mealsLogged} de ${mealsDue}`,
       treinosFeitos: `${done} de ${planned}`,
       mediaPassos: stepVals.length ? r0(stepVals.reduce((a, b) => a + b, 0) / stepVals.length) : undefined,
       diasComPassos: stepVals.length,
+      habitos: habitStats.size ? [...habitStats.entries()].map(([id, h]) => ({ id, nome: h.nome, diasCumpridos: `${h.cumpridos} de ${h.dias}` })) : undefined,
     },
     revisao: { titulo: rev.title, mensagem: rev.message, recomendacao: rev.rec },
     gastoAdaptativo: tdee
