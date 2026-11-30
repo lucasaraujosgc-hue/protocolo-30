@@ -1,4 +1,4 @@
-import { addDays, diffDays, hhmm, minutesOf, rangeDates } from './dates';
+import { addDays, diffDays, hhmm, minutesOf, rangeDates, weekday } from './dates';
 import { sumItems } from './foods';
 import { habitDay, habitsFor, type HabitDay } from './habits';
 import { mealTotals, planOf, reductionPlan, type Meal, type Plan, type ReductionStep } from './plan';
@@ -508,29 +508,77 @@ export function evalDay(state: AppState, date: string, opts: EvalOpts): DayEval 
 export interface BankRow {
   date: string;
   ev: DayEval;
+  /** Saldo da semana até este dia, já com o débito trazido da semana anterior. */
   cumulative: number;
 }
 
+/** Uma semana do banco (segunda a domingo; a primeira começa no dia 1 do protocolo). */
+export interface BankWeek {
+  start: string;
+  end: string;
+  /** Débito que veio da semana anterior (0 se ela fechou no zero ou positiva). */
+  opening: number;
+  /** Saldo no fim do domingo. */
+  closing: number;
+  /** O que passou para a segunda seguinte: só o débito; crédito zera. */
+  carried: number;
+}
+
 export interface BankSummary {
+  /** Extrato: todos os dias fechados desde o dia 1. */
   rows: BankRow[];
+  /** Saldo da semana atual até ontem (com o débito trazido). */
   closed: number;
   today: DayEval;
+  /** Saldo da semana atual contando hoje: é o "banco" que aparece no app. */
   projected: number;
+  /** Semanas já encerradas, da mais antiga para a mais nova. */
+  weeks: BankWeek[];
+  /** Semana em andamento. */
+  week: { start: string; end: string; opening: number };
 }
+
+/** O banco zera toda segunda-feira. Só passa para a semana seguinte o saldo negativo do domingo. */
+export const isMonday = (iso: string) => weekday(iso) === 1;
+export const sundayOf = (iso: string) => addDays(iso, (7 - weekday(iso)) % 7);
 
 export function bankSummary(state: AppState, opts: EvalOpts): BankSummary {
   const o = { ...opts, samples: opts.samples ?? calibrationSamples(state) };
   const start = state.settings.startDate;
   const yesterday = addDays(opts.today, -1);
   const rows: BankRow[] = [];
+  const weeks: BankWeek[] = [];
+  let weekStart = start;
+  let opening = 0;
   let cum = 0;
+  const closeWeek = (end: string) => {
+    const carried = Math.min(0, cum);
+    weeks.push({ start: weekStart, end, opening, closing: cum, carried });
+    opening = carried;
+    cum = carried;
+  };
   for (const d of rangeDates(start, yesterday)) {
+    if (d > start && isMonday(d)) {
+      closeWeek(addDays(d, -1));
+      weekStart = d;
+    }
     const ev = evalDay(state, d, o);
     cum += ev.balance;
     rows.push({ date: d, ev, cumulative: cum });
   }
+  if (opts.today > start && isMonday(opts.today)) {
+    closeWeek(yesterday);
+    weekStart = opts.today;
+  }
   const today = evalDay(state, opts.today, o);
-  return { rows, closed: cum, today, projected: cum + today.balance };
+  return {
+    rows,
+    closed: cum,
+    today,
+    projected: cum + today.balance,
+    weeks,
+    week: { start: weekStart, end: sundayOf(weekStart > opts.today ? weekStart : opts.today), opening },
+  };
 }
 
 /* ------------------------------------------------------------- compensação */

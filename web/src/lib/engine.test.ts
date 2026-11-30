@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, diffDays, weekday } from './dates';
+import { addDays, diffDays, rangeDates, weekday } from './dates';
 import {
   bankSummary,
   calibrationSamples,
@@ -189,6 +189,54 @@ describe('banco de calorias', () => {
     const b = bankSummary(s, opts);
     expect(b.rows.length).toBe(3);
     expect(b.closed).toBe(-500);
+  });
+});
+
+describe('banco semanal', () => {
+  const pizza = (kcal: number) => (d: DayLog) => void d.extras.push({ id: 'p', name: 'pizza', kcal, p: 0, c: 0, f: 0, at: '' });
+
+  it('domingo negativo passa para a segunda; o extrato continua com todos os dias', () => {
+    const s = withDay(baseState(), START, pizza(500));
+    const b = bankSummary(s, { today: '2026-12-01', nowMin: 600 });
+    expect(b.weeks).toEqual([{ start: START, end: '2026-11-29', opening: 0, closing: -500, carried: -500 }]);
+    expect(b.week).toEqual({ start: '2026-11-30', end: '2026-12-06', opening: -500 });
+    expect(b.rows.map((r) => r.date)).toEqual(rangeDates(START, '2026-11-30'));
+    expect(b.rows.at(-1)!.cumulative).toBe(-500);
+    expect(b.projected).toBe(-500);
+  });
+
+  it('crédito no domingo zera na segunda', () => {
+    const s = withDay(baseState(), '2026-11-28', (d) => {
+      d.meals.lanche = makeMealLog(PLAN, MEAL.lanche, 'skipped');
+    });
+    const b = bankSummary(s, { today: '2026-11-30', nowMin: 600 });
+    expect(b.weeks[0].closing).toBeGreaterThan(0);
+    expect(b.weeks[0].carried).toBe(0);
+    expect(b.week.opening).toBe(0);
+    expect(b.closed).toBe(0);
+    expect(b.projected).toBe(0);
+  });
+
+  it('débito trazido e crédito da semana nova se somam até o domingo', () => {
+    let s = withDay(baseState(), START, pizza(500));
+    s = withDay(s, '2026-11-30', (d) => {
+      d.meals.lanche = makeMealLog(PLAN, MEAL.lanche, 'skipped');
+    });
+    const lanche = makeMealLog(PLAN, MEAL.lanche, 'planned').kcal;
+    const b = bankSummary(s, { today: '2026-12-02', nowMin: 600 });
+    expect(Math.round(b.closed)).toBe(Math.round(-500 + lanche));
+    // segunda seguinte: se a semana fechou positiva, zera; se não, leva o que sobrou
+    const next = bankSummary(s, { today: '2026-12-07', nowMin: 600 });
+    expect(next.weeks.length).toBe(2);
+    expect(next.weeks[1].opening).toBe(-500);
+    expect(next.week.opening).toBe(Math.min(0, next.weeks[1].closing));
+  });
+
+  it('primeira semana pode começar no meio da semana', () => {
+    const s = withDay({ ...baseState(), settings: { startDate: '2026-11-26' } }, '2026-11-26', pizza(300));
+    const b = bankSummary(s, { today: '2026-12-01', nowMin: 600 });
+    expect(b.weeks).toEqual([{ start: '2026-11-26', end: '2026-11-29', opening: 0, closing: -300, carried: -300 }]);
+    expect(b.projected).toBe(-300);
   });
 });
 

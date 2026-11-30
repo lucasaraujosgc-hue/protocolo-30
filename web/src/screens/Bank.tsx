@@ -67,15 +67,23 @@ export function Bank() {
   return (
     <div className="screen">
       <div className="card glow hot" style={{ textAlign: 'center' }}>
-        <div className="label">Banco de calorias</div>
+        <div className="label">Banco da semana</div>
+        <div className="tiny muted" style={{ marginTop: 2 }}>
+          {fmtShort(bank.week.start)} a {fmtShort(bank.week.end)} · zera toda segunda
+        </div>
         <div className="big-num" style={{ fontSize: 46, margin: '10px 0 4px', color: bank.projected >= 0 ? 'var(--green)' : 'var(--red)' }}>
           {bank.projected >= 0 ? '+' : '−'}
           {fmtInt(Math.abs(bank.projected))}
         </div>
         <div className="small muted">{bank.projected >= 0 ? 'kcal de crédito' : 'kcal de débito'} · projeção com hoje</div>
+        {bank.week.opening < 0 && (
+          <div className="tiny warn-text" style={{ marginTop: 4 }}>
+            Inclui <b className="num">−{fmtInt(-bank.week.opening)} kcal</b> que vieram da semana passada
+          </div>
+        )}
         <div className="grid2" style={{ marginTop: 14 }}>
           <div className="stat">
-            <span className="label">Dias fechados</span>
+            <span className="label">Semana até ontem</span>
             <span className="v">
               <Delta v={bank.closed} unit="" />
             </span>
@@ -92,7 +100,7 @@ export function Bank() {
         </button>
         {explain && (
           <div className="hint" style={{ textAlign: 'left', marginTop: 8 }}>
-            Todo dia é comparado com o plano. <b>Comida:</b> meta − o que comeu (refeição sem registro = plano seguido). <b>Treino:</b> calorias ativas do relógio − meta da sessão; treino não feito tira a meta inteira. <b>Passos:</b> diferença da meta × {fmtInt(1000 * (0.5 * weight) / 1300)} kcal por mil passos. Créditos de treino e passos valem {Math.round(limits.creditFactor * 100)}% porque relógios superestimam gasto; débitos valem 100%. Crédito = você está à frente do plano; débito = atrás. Cada dia usa a versão do protocolo que estava em vigor nele.
+            Todo dia é comparado com o plano. <b>Comida:</b> meta − o que comeu (refeição sem registro = plano seguido). <b>Treino:</b> calorias ativas do relógio − meta da sessão; treino não feito tira a meta inteira. <b>Passos:</b> diferença da meta × {fmtInt(1000 * (0.5 * weight) / 1300)} kcal por mil passos. Créditos de treino e passos valem {Math.round(limits.creditFactor * 100)}% porque relógios superestimam gasto; débitos valem 100%. Crédito = você está à frente do plano; débito = atrás. O banco é semanal: zera toda segunda, e só o saldo negativo do domingo passa para a semana seguinte (crédito não acumula de uma semana para outra). Cada dia usa a versão do protocolo que estava em vigor nele.
           </div>
         )}
       </div>
@@ -248,18 +256,51 @@ export function Bank() {
         <div className="card good">
           <div className="label">Crédito disponível</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Você está <b className="num">{fmtInt(credit)} kcal</b> à frente do plano. Dá para usar até{' '}
-            <b className="num">{fmtInt(Math.min(credit, 400))} kcal</b> numa refeição livre sem atrasar nada, ou guardar o crédito para acelerar o resultado.
+            Você está <b className="num">{fmtInt(credit)} kcal</b> à frente do plano nesta semana. Dá para usar até{' '}
+            <b className="num">{fmtInt(Math.min(credit, 400))} kcal</b> numa refeição livre até domingo sem atrasar nada, ou guardar para acelerar o resultado. Na segunda o crédito zera; só débito passa adiante.
           </div>
         </div>
       )}
 
       <div className="card">
         <div className="card-title">
-          <h3>Saldo acumulado</h3>
+          <h3>Saldo dia a dia</h3>
+          <span className="tiny muted">zera às segundas</span>
         </div>
         <LineChart series={series} unit="kcal" digits={0} zero />
       </div>
+
+      {bank.weeks.length > 0 && (
+        <div className="card">
+          <div className="card-title">
+            <h3>Fechamento das semanas</h3>
+          </div>
+          <div className="list">
+            <div className="list-row">
+              <span className="grow small">
+                {fmtShort(bank.week.start)} a {fmtShort(bank.week.end)} <span className="muted">· em andamento</span>
+              </span>
+              <b>
+                <Delta v={bank.projected} unit="" />
+              </b>
+            </div>
+            {[...bank.weeks].reverse().map((w) => (
+              <div key={w.start} className="list-row" style={{ alignItems: 'flex-start' }}>
+                <span className="grow small">
+                  {fmtShort(w.start)} a {fmtShort(w.end)}
+                  <div className="tiny muted">
+                    {w.opening < 0 ? `começou com −${fmtInt(-w.opening)} · ` : ''}
+                    {w.carried < 0 ? `−${fmtInt(-w.carried)} passaram para a segunda` : 'fechou sem débito: zerou na segunda'}
+                  </div>
+                </span>
+                <b>
+                  <Delta v={w.closing} unit="" />
+                </b>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div className="card-title">

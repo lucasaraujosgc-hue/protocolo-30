@@ -84,7 +84,9 @@ const COMO_LER: Record<string, string> = {
   'dias[].treinos':
     'planejado = sessão prevista pelo protocolo; extra = treino fora da agenda. kcalAtivas vêm do Apple Watch. metaKcalAtivas é o gasto esperado da sessão (calibrada pela mediana das 3 primeiras sessões do tipo, quando "calibrada" = true).',
   'dias[].banco':
-    'Saldo do dia em kcal: positivo = à frente do plano (crédito), negativo = atrás (débito). comida = meta − consumo; treino = (kcalAtivas − meta) por sessão, treino não feito = −meta, créditos multiplicados pelo fatorCredito; passos = (passos − meta) × kcal por passo (créditos × fatorCredito; hoje, falta de passos ainda não conta); absorvido = débito aceito como atraso, sem compensar. acumulado = soma desde o dia 1.',
+    'Saldo do dia em kcal: positivo = à frente do plano (crédito), negativo = atrás (débito). comida = meta − consumo; treino = (kcalAtivas − meta) por sessão, treino não feito = −meta, créditos multiplicados pelo fatorCredito; passos = (passos − meta) × kcal por passo (créditos × fatorCredito; hoje, falta de passos ainda não conta); absorvido = débito aceito como atraso, sem compensar. acumulado = saldo da semana até aquele dia: o banco zera toda segunda e só o saldo negativo do domingo passa para a semana seguinte.',
+  'resumo.banco':
+    'Banco semanal (segunda a domingo). saldoSemana = saldo da semana atual contando a previsão de hoje, já com o débito trazido da semana anterior (trazidoDaSemanaPassada). semanas = fechamento de cada semana: fechamento negativo passa inteiro para a segunda seguinte; fechamento positivo é descartado.',
   'resumo.peso': 'Pesagens em jejum. ritmoKgPorSemana14d = inclinação da reta dos últimos 14 dias (negativo = perdendo peso). tendenciaKg = média móvel exponencial.',
   registradoEm: 'Momento do registro no app, em UTC (ISO 8601).',
   'resumo.composicao': 'Estimativas por fórmula (RFM pela cintura e Marinha dos EUA pela cintura e pescoço). Não são exames; use como tendência.',
@@ -379,7 +381,15 @@ export function buildAiExport(state: AppState, today: string, nowMin: number): E
           metodo: compo.method,
         })
       : undefined,
-    banco: { saldoDiasFechados: r0(bank.closed), saldoHojeProjecao: r0(bank.today.balance), saldoTotalProjetado: r0(bank.projected) },
+    banco: {
+      regra: 'zera toda segunda; só o saldo negativo do domingo passa para a semana seguinte',
+      semanaAtual: { inicio: bank.week.start, fim: bank.week.end },
+      trazidoDaSemanaPassada: r0(bank.week.opening),
+      saldoSemanaAteOntem: r0(bank.closed),
+      saldoHojeProjecao: r0(bank.today.balance),
+      saldoSemana: r0(bank.projected),
+      semanas: bank.weeks.map((w) => ({ inicio: w.start, fim: w.end, abertura: r0(w.opening), fechamento: r0(w.closing), passouParaSegunda: r0(w.carried) })),
+    },
     aderencia: {
       diasFechados: closed.length,
       diasComTudoRegistrado: complete.length,
