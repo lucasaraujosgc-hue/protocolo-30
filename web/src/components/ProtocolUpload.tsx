@@ -1,6 +1,6 @@
-import { ClipboardPaste, FileUp } from 'lucide-react';
+import { ClipboardPaste, FileUp, RotateCcw } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { addDays, fmtShort, rangeDates } from '../lib/dates';
+import { addDays, diffDays, fmtShort, rangeDates } from '../lib/dates';
 import { currentWeight } from '../lib/engine';
 import { fmtInt } from '../lib/format';
 import {
@@ -18,7 +18,7 @@ import { Sheet } from './ui';
 
 /** Importa um arquivo de protocolo (gerado por IA ou editado à mão) e cria uma nova versão com data de início. */
 export function ProtocolUploadSheet({ onClose, onApplied }: { onClose: () => void; onApplied?: () => void }) {
-  const { state, today, saveProtocols } = useStore();
+  const { state, today, saveProtocols, saveSettings, restartCycle } = useStore();
   const start = state.settings.startDate;
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
@@ -87,7 +87,10 @@ export function ProtocolUploadSheet({ onClose, onApplied }: { onClose: () => voi
   const apply = async () => {
     if (!next || errors.length) return;
     setBusy(true);
-    const ok = await saveProtocols(upsertVersion(state.protocols, next), `Protocolo atualizado a partir de ${fmtShort(from)}`);
+    let ok = await saveProtocols(upsertVersion(state.protocols, next), `Protocolo atualizado a partir de ${fmtShort(from)}`);
+    // Arquivo de recomeço: o dia de início vira o novo dia 1 (e o marco, se vier, entra junto).
+    if (ok && parsed?.restart) ok = await restartCycle(from, parsed.goal);
+    else if (ok && parsed?.goal) ok = await saveSettings({ ...state.settings, goal: parsed.goal });
     setBusy(false);
     if (ok) {
       onApplied?.();
@@ -188,6 +191,30 @@ export function ProtocolUploadSheet({ onClose, onApplied }: { onClose: () => voi
               </div>
             </div>
 
+            {parsed.restart && (
+              <div className="card warn">
+                <div className="row" style={{ gap: 8 }}>
+                  <RotateCcw size={18} />
+                  <b>Recomeça do zero em {fmtShort(from)}</b>
+                </div>
+                <div className="small" style={{ marginTop: 6 }}>
+                  {fmtShort(from)} vira o dia 1: banco, pendências e sequência zeram, a compensação em andamento é encerrada e os marcos (peso e medidas de
+                  partida, revisão do dia 14, dia 30) passam a contar daí. Os registros antigos ficam guardados no backup, fora das contas.
+                </div>
+                {parsed.goal && (
+                  <div className="small" style={{ marginTop: 6 }}>
+                    Marco: <b>{parsed.goal.name}</b> em {fmtShort(parsed.goal.date)}
+                    {parsed.goal.date >= from ? ` (dia ${diffDays(parsed.goal.date, from) + 1} do ciclo)` : ''}.
+                  </div>
+                )}
+              </div>
+            )}
+            {!parsed.restart && parsed.goal && (
+              <div className="hint">
+                Marco: <b>{parsed.goal.name}</b> em {fmtShort(parsed.goal.date)}.
+              </div>
+            )}
+
             {next.notes && (
               <div className="card">
                 <div className="label" style={{ marginBottom: 6 }}>
@@ -231,10 +258,20 @@ export function ProtocolUploadSheet({ onClose, onApplied }: { onClose: () => voi
               </div>
             ))}
 
-            <button className="btn primary block" disabled={busy || errors.length > 0 || diff.length === 0} onClick={apply}>
-              {errors.length ? 'Corrija os erros para aplicar' : diff.length === 0 ? 'Nada para aplicar' : busy ? 'Aplicando…' : `Aplicar a partir de ${fmtShort(from)}`}
+            <button className="btn primary block" disabled={busy || errors.length > 0 || (diff.length === 0 && !parsed.restart)} onClick={apply}>
+              {errors.length
+                ? 'Corrija os erros para aplicar'
+                : diff.length === 0 && !parsed.restart
+                  ? 'Nada para aplicar'
+                  : busy
+                    ? 'Aplicando…'
+                    : parsed.restart
+                      ? `Recomeçar em ${fmtShort(from)} com este plano`
+                      : `Aplicar a partir de ${fmtShort(from)}`}
             </button>
-            <div className="tiny muted">Dá para desfazer: em Ajustes → Protocolo, apague a versão criada.</div>
+            <div className="tiny muted">
+              Dá para desfazer: em Eu → Protocolo, apague a versão criada{parsed.restart ? ', e em Eu → Ciclo, volte o dia 1 para a data antiga' : ''}.
+            </div>
           </>
         )}
       </div>

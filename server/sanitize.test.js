@@ -114,3 +114,11 @@ describe('servidor · hábitos', () => {
     expect(d.habits).toEqual({ agua: 8, cha: 1 });
   });
 });
+
+describe('servidor · ciclo e marco', () => {
+  it('guarda o marco e os inícios anteriores, descartando o que não serve', () => {
+    const s = sanitizeSettings({ startDate: '2026-12-07', goal: { name: 'Praia', date: '2026-12-22' }, previousStarts: ['2026-11-23', 'x', '2026-11-23'] });
+    expect(s).toEqual({ startDate: '2026-12-07', goal: { name: 'Praia', date: '2026-12-22' }, previousStarts: ['2026-11-23'] });
+    expect(sanitizeSettings({ startDate: '2026-12-07', goal: { name: '', date: '2026-12-22' } })).toEqual({ startDate: '2026-12-07' });
+  });
+});

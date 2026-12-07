@@ -20,6 +20,7 @@ import {
   Sparkles,
   Sprout,
   Trash2,
+  TreePalm,
   X,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -31,7 +32,7 @@ import { ExtraSheet, MealLogSheet } from '../components/MealSheets';
 import { MeasureSheet, RANGES } from '../components/MeasureSheet';
 import { ExtraSessionRow, SessionRow, exerciseName } from '../components/SessionRows';
 import { MacroChips, NumberField } from '../components/ui';
-import { addDays, fmtFull, nowHHMM, parseISO } from '../lib/dates';
+import { addDays, diffDays, fmtFull, fmtShort, nowHHMM, parseISO } from '../lib/dates';
 import {
   compensationToday,
   currentMealIndex,
@@ -86,12 +87,16 @@ export function Diary({ date, setDate, go }: { date: string; setDate: (d: string
             <span>Dia {ev.dayNumber}</span>
             {ev.dayNumber <= 30 ? <span className="pill-dim">de 30</span> : null}
           </span>
+        ) : date < today ? (
+          <span className="pill-tag muted-tag">Ciclo anterior</span>
         ) : (
           <span className="pill-tag">
             Começa em {1 - ev.dayNumber} dia{1 - ev.dayNumber > 1 ? 's' : ''}
           </span>
         )}
       </div>
+
+      <GoalChip />
 
       <WeekCard date={date} onPick={setDate} />
 
@@ -177,6 +182,26 @@ export function Diary({ date, setDate, go }: { date: string; setDate: (d: string
       {sheet?.t === 'ex' && <ExerciseSheet date={date} planned={sheet.session?.planned} log={sheet.log} onClose={() => setSheet(null)} />}
       {sheet?.t === 'measure' && <MeasureSheet onClose={() => setSheet(null)} />}
       {sheet?.t === 'dayoff' && <DayOffSheet ev={ev} onClose={() => setSheet(null)} />}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- marco */
+
+function GoalChip() {
+  const { state, today } = useStore();
+  const g = state.settings.goal;
+  if (!g || g.date < today) return null;
+  const left = diffDays(g.date, today);
+  return (
+    <div className="goal-chip">
+      <span className="goal-icon">
+        <TreePalm size={17} />
+      </span>
+      <span className="grow">
+        <b>{g.name}</b> <span className="muted">· {fmtShort(g.date)}</span>
+      </span>
+      <span className="goal-left num">{left === 0 ? 'é hoje!' : `faltam ${left} dia${left > 1 ? 's' : ''}`}</span>
     </div>
   );
 }

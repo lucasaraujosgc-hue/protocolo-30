@@ -252,6 +252,14 @@ export function sanitizeSettings(s) {
   if (s.intervalsFrom === null || isDate(s.intervalsFrom)) out.intervalsFrom = s.intervalsFrom ?? null;
   if (isTime(s.spinTime)) out.spinTime = s.spinTime;
   if (isTime(s.liftTime)) out.liftTime = s.liftTime;
+  if (s.goal && typeof s.goal === 'object' && isDate(s.goal.date)) {
+    const name = str(s.goal.name, 40);
+    if (name) out.goal = { name, date: s.goal.date };
+  }
+  if (Array.isArray(s.previousStarts)) {
+    const prev = [...new Set(s.previousStarts.filter(isDate))].sort().slice(-20);
+    if (prev.length) out.previousStarts = prev;
+  }
   return out;
 }
 

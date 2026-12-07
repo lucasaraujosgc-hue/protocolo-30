@@ -254,8 +254,18 @@ export interface Protocol {
 
 /* ----------------------------------------------------------------- estado */
 
+/** Data que importa (ex.: uma viagem), com contagem regressiva no Diário. */
+export interface Goal {
+  name: string;
+  date: string;
+}
+
 export interface Settings {
+  /** Dia 1 do ciclo atual: banco, dias, pendências e marcos contam a partir daqui. */
   startDate: string;
+  goal?: Goal;
+  /** Inícios de ciclos anteriores (quando você recomeçou do zero). */
+  previousStarts?: string[];
 }
 
 export interface Profile {
@@ -293,6 +303,8 @@ export interface AppState {
 /** Formato antigo das configurações (antes do protocolo versionado). */
 export interface LegacySettings {
   startDate?: string;
+  goal?: Goal;
+  previousStarts?: string[];
   targets?: { from: string; kcal: number; p: number; c: number; f: number; steps: number }[];
   exerciseTargets?: Partial<Record<TargetKey, number>>;
   autoCalibrate?: boolean;

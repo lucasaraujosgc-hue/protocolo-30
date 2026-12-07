@@ -204,6 +204,10 @@ export interface ParsedProtocol {
   name?: string;
   from?: string;
   notes?: string;
+  /** O arquivo pede para recomeçar do zero na data de início (novo dia 1). */
+  restart?: boolean;
+  /** Marco com data (ex.: viagem). */
+  goal?: { name: string; date: string };
   patch: Record<string, unknown>;
 }
 
@@ -273,7 +277,18 @@ export function parseProtocolInput(text: string): ParsedProtocol {
     throw new Error('Não achei nenhuma seção de protocolo (targets, meals, foods, training, bank…). Confira se é o arquivo certo.');
   }
   const from = str(o.aPartirDe) ?? str(o.from) ?? str(o.validoAPartirDe);
-  return { name: str(o.nome) ?? str(o.name), from: from && isISODate(from) ? from : undefined, notes: str(o.observacoes) ?? str(o.notes), patch };
+  const restart = [o.recomecar, o['recomeçar'], o.novoCiclo, o.restart].some((v) => v === true);
+  const g = [o.marco, o.objetivo, o.goal].find(isObj) as Record<string, unknown> | undefined;
+  const gName = g ? (str(g.nome) ?? str(g.name)) : undefined;
+  const gDate = g ? (str(g.data) ?? str(g.date)) : undefined;
+  return {
+    name: str(o.nome) ?? str(o.name),
+    from: from && isISODate(from) ? from : undefined,
+    notes: str(o.observacoes) ?? str(o.notes),
+    restart: restart || undefined,
+    goal: gName && gDate && isISODate(gDate) ? { name: gName.slice(0, 40), date: gDate } : undefined,
+    patch,
+  };
 }
 
 /* -------------------------------------------------------------- mesclagem */

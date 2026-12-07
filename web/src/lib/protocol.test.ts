@@ -249,3 +249,16 @@ describe('hábitos no protocolo', () => {
     expect(r.errors.some((e) => e.includes('Hábito'))).toBe(true);
   });
 });
+
+describe('arquivo de recomeço', () => {
+  it('lê o pedido de recomeçar e o marco', () => {
+    const p = parseProtocolInput(
+      JSON.stringify({ aPartirDe: '2026-12-07', recomecar: true, marco: { nome: 'Praia', data: '2026-12-22' }, protocolo: { targets: { kcal: 2000 } } }),
+    );
+    expect(p.restart).toBe(true);
+    expect(p.goal).toEqual({ name: 'Praia', date: '2026-12-22' });
+    const q = parseProtocolInput(JSON.stringify({ protocolo: { targets: { kcal: 2000 } }, marco: { nome: 'x', data: 'amanhã' } }));
+    expect(q.restart).toBeUndefined();
+    expect(q.goal).toBeUndefined();
+  });
+});

@@ -94,6 +94,8 @@ const COMO_LER: Record<string, string> = {
   'dias[].habitos': 'Hábitos do protocolo que valiam no dia (água em copos de 250 ml, fibra, chá, sono…): feito = vezes marcadas, meta = vezes previstas. Não entram nas calorias.',
   'resumo.aderencia':
     'diasNaMetaMais100 conta só os dias com todas as refeições registradas (dias em branco não entram, porque no banco a refeição sem registro vale como seguida). diasSemRegistro = dias fechados sem nenhuma refeição ou extra registrado.',
+  ciclo:
+    'Ciclo atual: "inicio" é o dia 1 (o usuário pode recomeçar do zero; os dias e medidas de ciclos anteriores ficam de fora desta exportação). "marco" é uma data importante (ex.: viagem), com os dias que faltam.',
   protocolo: '"protocoloAtual" é a versão em vigor hoje, no mesmo formato aceito na importação. "historicoDeProtocolos" lista todas as versões e o que mudou em cada uma; cada dia informa a versão usada ("protocolo").',
 };
 
@@ -297,10 +299,11 @@ export function buildAiExport(state: AppState, today: string, nowMin: number): E
   const versions = sortProtocols(state.protocols);
   const current = versions.reduce((acc, v) => (v.from <= today ? v : acc), versions[0]);
 
-  // Dias: do início até hoje; dias antes do início só entram se tiverem registro.
+  // Dias: do início até hoje; dias antes do início só entram se tiverem registro e não forem de um ciclo anterior.
+  const prevStarts = state.settings.previousStarts ?? [];
   const rows = new Map(bank.rows.map((r) => [r.date, r]));
   const logged = Object.keys(state.days).filter((d) => d <= today).sort();
-  const pre = logged.filter((d) => d < start);
+  const pre = prevStarts.length ? [] : logged.filter((d) => d < start);
   const range = today >= start ? rangeDates(start, today) : [];
   const dates = [...pre, ...range];
   const dias = dates.map((d) => {
@@ -310,8 +313,9 @@ export function buildAiExport(state: AppState, today: string, nowMin: number): E
     return exportDay(ev, c, state.days[d]);
   });
 
-  // Resumo
-  const ms = sortedMeasurements(state.measurements);
+  // Resumo (medidas do ciclo atual: recomeçar zera o ponto de partida)
+  const allWeights = fastingWeights(sortedMeasurements(state.measurements));
+  const ms = sortedMeasurements(state.measurements.filter((m) => m.date >= start));
   const weights = fastingWeights(ms);
   const trend = emaTrend(weights);
   const recent = weights.filter((p) => diffDays(today, p.date) <= 14);
@@ -448,8 +452,18 @@ export function buildAiExport(state: AppState, today: string, nowMin: number): E
     hoje: today,
     comoLer: COMO_LER,
     perfil: p
-      ? compact({ nome: p.name, sexo: p.sex === 'M' ? 'masculino' : 'feminino', idade: p.age, alturaCm: p.heightCm, pesoAtualKg: weights.length ? weights[weights.length - 1].value : undefined })
+      ? compact({ nome: p.name, sexo: p.sex === 'M' ? 'masculino' : 'feminino', idade: p.age, alturaCm: p.heightCm, pesoAtualKg: allWeights.length ? allWeights[allWeights.length - 1].value : undefined })
       : null,
+    ciclo: compact({
+      inicio: start,
+      diaAtual: diffDays(today, start) + 1,
+      marco: state.settings.goal ? { nome: state.settings.goal.name, data: state.settings.goal.date, faltamDias: diffDays(state.settings.goal.date, today) } : undefined,
+      ciclosAnteriores: prevStarts.length ? prevStarts.map((s0, i) => ({ inicio: s0, fim: addDays(prevStarts[i + 1] ?? start, -1) })) : undefined,
+      ultimoPesoAntesDoCiclo: (() => {
+        const w = allWeights.filter((x) => x.date < start).at(-1);
+        return w ? { data: w.date, kg: w.value } : undefined;
+      })(),
+    }),
     resumo,
     protocoloAtual: toProtocolFile(current),
     historicoDeProtocolos,

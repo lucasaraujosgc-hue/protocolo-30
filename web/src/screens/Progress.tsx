@@ -38,7 +38,9 @@ export function Progress() {
   const [hl, setHl] = useState<RingKey | null>('waistNavel');
   const [guide, setGuide] = useState(false);
 
-  const ms = state.measurements;
+  // Marcos do ciclo atual: peso, medidas e modelo 3D contam a partir do dia 1 (recomeçar zera o ponto de partida).
+  const start = state.settings.startDate;
+  const ms = useMemo(() => state.measurements.filter((m) => m.date >= start), [state.measurements, start]);
   const profile = state.profile;
   const snaps = useMemo(() => buildSnapshots(ms, profile), [ms, profile]);
   const idx = snapIdx === null ? snaps.length - 1 : Math.min(snapIdx, snaps.length - 1);
@@ -89,6 +91,18 @@ export function Progress() {
 
   return (
     <div className="screen">
+      {!weights.length && (
+        <div className="card warn">
+          <b>Ciclo novo: marque o ponto de partida</b>
+          <div className="small" style={{ margin: '6px 0 10px' }}>
+            Registre o peso em jejum e as medidas (cintura, pescoço, quadril…) do dia {fmtShort(start)} ou de hoje. Eles viram a base do gráfico, do modelo 3D e das
+            comparações deste ciclo.
+          </div>
+          <button className="btn primary block" onClick={() => setSheet({})}>
+            Registrar peso e medidas
+          </button>
+        </div>
+      )}
       <div className="grid2">
         <div className="card" style={{ padding: 14 }}>
           <div className="label">Peso em jejum</div>
@@ -111,7 +125,7 @@ export function Progress() {
           </div>
         </div>
         <div className="card" style={{ padding: 14 }}>
-          <div className="label">Desde o início</div>
+          <div className="label">Desde o dia 1</div>
           <div className="stat" style={{ marginTop: 6 }}>
             <span className="v">{first && last ? <Delta v={last.value - first.value} unit="kg" invert digits={1} /> : '—'}</span>
             <span className="tiny muted">{first ? `desde ${fmtShort(first.date)}` : ''}</span>

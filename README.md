@@ -18,7 +18,9 @@ Visual claro, com cartões brancos e a barra de abas flutuante embaixo: **Diári
 - **Treino**: spinning e musculação planejados por data, registro de calorias ativas e totais, FC média e esforço percebido (RPE), passos, calendário de 30 dias, zonas para configurar no Apple Watch e histórico.
 - **Banco**: saldo de calorias (crédito ou débito) em relação ao plano, semanal: zera toda segunda, e só o saldo negativo do domingo passa para a semana seguinte (crédito não acumula de uma semana para outra). Tem o extrato de todos os dias, o fechamento de cada semana e um planejador de compensação em 1 a 14 dias, pela comida, por atividade extra ou pelos dois. O planejador respeita limites seguros. Também dá para escolher absorver o débito e aceitar um pequeno atraso.
 - **Progresso**: peso em jejum com tendência, ritmo semanal, modelo 3D com linha do tempo e comparação com o primeiro registro, gráficos de cada medida, composição corporal estimada, revisão do dia 14 e gasto calórico real estimado pela balança.
-- **Eu**: perfil, exportar a evolução para uma IA, atualizar o protocolo por arquivo, histórico de versões, metas, agenda, hábitos, limites do banco e backup.
+- **Eu**: perfil, exportar a evolução para uma IA, atualizar o protocolo por arquivo, histórico de versões, metas, agenda, hábitos, limites do banco, ciclo e backup.
+- **Recomeçar do zero**: em Eu → Ciclo (ou com um arquivo de protocolo que tenha `"recomecar": true`), o dia escolhido vira o novo dia 1. Banco, pendências e sequência zeram, a compensação em andamento é encerrada e os marcos (peso e medidas de partida, modelo 3D, revisão do dia 14, dia 30) contam a partir dele. Os registros antigos ficam guardados no servidor e no backup, fora das contas.
+- **Marco**: uma data importante (ex.: uma viagem), com contagem regressiva no Diário. Dá para definir em Eu → Ciclo ou no arquivo de protocolo (`"marco": { "nome": "Praia", "data": "2026-12-22" }`).
 
 ## Exportar para IA e atualizar o protocolo
 

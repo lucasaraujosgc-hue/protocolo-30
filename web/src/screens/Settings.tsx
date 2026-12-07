@@ -1,9 +1,9 @@
-import { Copy, Download, FileUp, History, LogOut, Share2, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, FileUp, History, LogOut, RotateCcw, Share2, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ProtocolUploadSheet } from '../components/ProtocolUpload';
 import { Avatar, NumberField, Switch } from '../components/ui';
 import { api } from '../lib/api';
-import { fmtShort, weekdayShort } from '../lib/dates';
+import { diffDays, fmtShort, weekdayShort } from '../lib/dates';
 import { currentWeight } from '../lib/engine';
 import { buildAiExport, buildBackup, buildProtocolFile } from '../lib/export';
 import { fmtInt } from '../lib/format';
@@ -211,9 +211,15 @@ function ProfileCard() {
 }
 
 function StartDateCard() {
-  const { state, saveSettings, saveProtocols } = useStore();
+  const { state, today, saveSettings, saveProtocols, restartCycle } = useStore();
   const [start, setStart] = useState(state.settings.startDate);
   const changed = start !== state.settings.startDate && /^\d{4}-\d{2}-\d{2}$/.test(start);
+  const goal = state.settings.goal;
+  const [gName, setGName] = useState(goal?.name ?? '');
+  const [gDate, setGDate] = useState(goal?.date ?? '');
+  const goalChanged = (gName.trim() !== (goal?.name ?? '') || gDate !== (goal?.date ?? '')) && !!gName.trim() && /^\d{4}-\d{2}-\d{2}$/.test(gDate);
+  const day = diffDays(today, state.settings.startDate) + 1;
+  const prev = state.settings.previousStarts ?? [];
 
   const save = async () => {
     const old = state.settings.startDate;
@@ -225,10 +231,21 @@ function StartDateCard() {
     }
   };
 
+  const restart = async () => {
+    if (
+      !window.confirm(
+        `Recomeçar do zero hoje (${fmtShort(today)})? Hoje vira o dia 1: banco, pendências e sequência zeram, a compensação é encerrada e os marcos contam a partir de hoje. Os registros antigos ficam guardados, fora das contas.`,
+      )
+    )
+      return;
+    if (await restartCycle(today)) setStart(today);
+  };
+
   return (
     <div className="card">
       <div className="card-title">
-        <h3>Início do protocolo</h3>
+        <h3>Ciclo</h3>
+        <span className="tiny muted">{day >= 1 ? `dia ${day}` : `começa em ${1 - day} dia${1 - day > 1 ? 's' : ''}`}</span>
       </div>
       <label className="field">
         <span>Dia 1</span>
@@ -239,6 +256,46 @@ function StartDateCard() {
           Salvar novo início
         </button>
       )}
+      {prev.length > 0 && <div className="tiny muted" style={{ marginTop: 8 }}>Ciclos anteriores começaram em {prev.map(fmtShort).join(', ')}.</div>}
+      {state.settings.startDate < today && (
+        <button className="btn danger block" style={{ marginTop: 10 }} onClick={restart}>
+          <RotateCcw size={15} /> Recomeçar do zero hoje
+        </button>
+      )}
+      <div className="label" style={{ margin: '16px 0 6px' }}>
+        Marco
+      </div>
+      <div className="row" style={{ gap: 6, alignItems: 'flex-end' }}>
+        <label className="field grow">
+          <span>Nome</span>
+          <input className="input" value={gName} maxLength={40} placeholder="Ex.: Viagem para a praia" onChange={(e) => setGName(e.target.value)} />
+        </label>
+        <label className="field" style={{ width: 150 }}>
+          <span>Data</span>
+          <input className="input" type="date" value={gDate} onChange={(e) => setGDate(e.target.value)} />
+        </label>
+      </div>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        {goalChanged && (
+          <button className="btn grow" onClick={() => saveSettings({ ...state.settings, goal: { name: gName.trim(), date: gDate } })}>
+            Salvar marco
+          </button>
+        )}
+        {goal && (
+          <button
+            className="btn ghost"
+            onClick={async () => {
+              if (await saveSettings({ ...state.settings, goal: undefined })) {
+                setGName('');
+                setGDate('');
+              }
+            }}
+          >
+            Tirar marco
+          </button>
+        )}
+      </div>
+      {!goal && !goalChanged && <div className="tiny muted">Com um marco, o Diário mostra quantos dias faltam.</div>}
     </div>
   );
 }

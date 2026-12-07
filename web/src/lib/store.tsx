@@ -5,7 +5,7 @@ import { bankSummary, calibrationSamples, emptyDay, exerciseTargets, protoAt, ty
 import { planOf, type Plan } from './plan';
 import { completeProtocol, migrateLegacy, sortProtocols } from './protocol';
 import { DEFAULT_START } from './schedule';
-import type { AppState, Compensation, DayLog, Measurement, Profile, Protocol, RawState, Settings, TargetKey } from './types';
+import type { AppState, Compensation, DayLog, Goal, Measurement, Profile, Protocol, RawState, Settings, TargetKey } from './types';
 
 export type ToastKind = 'ok' | 'err' | 'info';
 
@@ -26,6 +26,7 @@ interface StoreValue {
   saveProtocols: (list: Protocol[], okMsg?: string) => Promise<boolean>;
   saveProfile: (p: Profile) => Promise<boolean>;
   saveCompensation: (c: Compensation | null) => Promise<boolean>;
+  restartCycle: (from: string, goal?: Goal | null) => Promise<boolean>;
   replaceState: (raw: RawState) => void;
   /** Aviso rápido no topo. Com `action`, mostra um botão (ex.: Desfazer) e fica mais tempo. */
   toast: (msg: string, kind?: ToastKind, action?: ToastAction) => void;
@@ -33,6 +34,9 @@ interface StoreValue {
 }
 
 const Ctx = createContext<StoreValue | null>(null);
+
+const isGoal = (g: unknown): g is Goal =>
+  !!g && typeof g === 'object' && typeof (g as Goal).name === 'string' && isISODate((g as Goal).date);
 
 /** Estado do servidor → estado do app. Instalações antigas (sem protocolo versionado) são migradas. */
 export function normalize(raw: RawState): { state: AppState; migrated: boolean } {
@@ -44,7 +48,11 @@ export function normalize(raw: RawState): { state: AppState; migrated: boolean }
     state: {
       version: 2,
       profile: raw.profile ?? null,
-      settings: { startDate },
+      settings: {
+        startDate,
+        goal: isGoal(raw.settings?.goal) ? raw.settings!.goal : undefined,
+        previousStarts: Array.isArray(raw.settings?.previousStarts) ? raw.settings!.previousStarts!.filter(isISODate) : undefined,
+      },
       protocols,
       days: raw.days ?? {},
       measurements: raw.measurements ?? [],
@@ -209,6 +217,26 @@ export function StoreProvider({
     [run],
   );
 
+  /** Recomeça do zero: novo dia 1, banco e pendências zerados, compensação encerrada. Os registros antigos ficam guardados. */
+  const restartCycle = useCallback(
+    async (from: string, goal?: Goal | null) => {
+      const cur = stateRef.current.settings;
+      const previousStarts = [...new Set([...(cur.previousStarts ?? []), cur.startDate])].filter((d) => d < from).sort().slice(-20);
+      const next: Settings = { ...cur, startDate: from, previousStarts: previousStarts.length ? previousStarts : undefined };
+      if (goal !== undefined) next.goal = goal ?? undefined;
+      const hadComp = !!stateRef.current.compensation;
+      return run(
+        { ...stateRef.current, settings: next, compensation: null },
+        async () => {
+          const res = await api.settings(next);
+          return hadComp ? api.compensation(null) : res;
+        },
+        `Ciclo novo a partir de ${from.slice(8, 10)}/${from.slice(5, 7)}`,
+      );
+    },
+    [run],
+  );
+
   const saveCompensation = useCallback(
     (c: Compensation | null) => run({ ...stateRef.current, compensation: c }, () => api.compensation(c)),
     [run],
@@ -249,6 +277,7 @@ export function StoreProvider({
     saveProtocols,
     saveProfile,
     saveCompensation,
+    restartCycle,
     replaceState,
     toast,
     logout,
